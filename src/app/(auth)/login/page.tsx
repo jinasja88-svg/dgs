@@ -4,11 +4,13 @@ import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
+import { isNative, platform } from '@/lib/capacitor';
+import { NATIVE_APP_SCHEME, getSafeRedirectPath } from '@/lib/native-scheme';
 
 function LoginContent() {
   const supabase = createClient();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get('redirect') || '/mypage';
+  const redirect = getSafeRedirectPath(searchParams.get('redirect'));
   const queryError = searchParams.get('error');
   const [hashError, setHashError] = useState<string | null>(null);
   const [agreeTerms, setAgreeTerms] = useState(true);
@@ -17,6 +19,8 @@ function LoginContent() {
   const [password, setPassword] = useState('');
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+  // 네이티브 여부는 클라이언트에서만 알 수 있어 마운트 후 결정 (hydration 불일치 방지)
+  const [showApple, setShowApple] = useState(false);
 
   const canLogin = agreeTerms && agreePrivacy;
 
@@ -35,6 +39,7 @@ function LoginContent() {
   };
 
   useEffect(() => {
+    setShowApple(isNative && platform === 'ios');
     const hash = window.location.hash;
     if (hash) {
       const params = new URLSearchParams(hash.substring(1));
@@ -45,14 +50,34 @@ function LoginContent() {
 
   const errorMessage = hashError || (queryError === 'auth_failed' ? '로그인에 실패했습니다. 다시 시도해주세요.' : null);
 
-  const handleOAuth = async (provider: 'google' | 'kakao') => {
+  const handleOAuth = async (provider: 'google' | 'kakao' | 'apple') => {
+    const scopes = provider === 'kakao' ? { scopes: 'account_email profile_nickname' } : {};
+
+    if (isNative) {
+      // 앱: Google 등은 내장 웹뷰 로그인을 차단하므로 시스템 브라우저에서 인증하고,
+      // 커스텀 스킴으로 앱에 복귀한다. 복귀 처리는 native-init.ts 의 appUrlOpen 리스너.
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${NATIVE_APP_SCHEME}://callback?redirect=${encodeURIComponent(redirect)}`,
+          skipBrowserRedirect: true,
+          ...scopes,
+        },
+      });
+      if (error || !data?.url) {
+        setHashError('로그인을 시작하지 못했습니다. 다시 시도해주세요.');
+        return;
+      }
+      const { Browser } = await import('@capacitor/browser');
+      await Browser.open({ url: data.url });
+      return;
+    }
+
     await supabase.auth.signInWithOAuth({
       provider,
       options: {
         redirectTo: `${window.location.origin}/callback?redirect=${encodeURIComponent(redirect)}`,
-        ...(provider === 'kakao' && {
-          scopes: 'account_email profile_nickname',
-        }),
+        ...scopes,
       },
     });
   };
@@ -72,6 +97,18 @@ function LoginContent() {
         )}
 
         <div className="space-y-3">
+          {showApple && (
+            <button
+              onClick={() => handleOAuth('apple')}
+              disabled={!canLogin}
+              className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-black rounded-[var(--radius-md)] text-sm font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#ffffff">
+                <path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.02-1.5-2.62-1.7-3.19-1.73-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.67-2.15.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.31-.89-2.33-3.54zM14.18 6.1c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.58-2.57 1.32-.56.65-1.06 1.7-.93 2.7.98.08 1.98-.5 2.59-1.24z" />
+              </svg>
+              Apple로 계속하기
+            </button>
+          )}
           <button
             onClick={() => handleOAuth('google')}
             disabled={!canLogin}

@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { Copy, Check, Download, Image as ImageIcon } from 'lucide-react';
+import toast from 'react-hot-toast';
 import Button from '@/components/ui/Button';
+import { isNative } from '@/lib/capacitor';
 
 interface ExportToolbarProps {
   previewRef: React.RefObject<HTMLDivElement | null>;
@@ -80,13 +82,37 @@ ${clone.innerHTML}
         logging: false,
       });
 
+      const fileName = `${(productTitle || '상세페이지').replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || '상세페이지'}.png`;
+      const dataUrl = canvas.toDataURL('image/png');
+
+      if (isNative) {
+        // 앱 웹뷰는 <a download> 로 파일을 저장하지 못한다 — 임시 파일로 쓰고 공유 시트를 연다
+        // (사진 앱 저장, 파일 앱 저장, 메신저 전송을 사용자가 고를 수 있다)
+        const [{ Filesystem, Directory }, { Share }] = await Promise.all([
+          import('@capacitor/filesystem'),
+          import('@capacitor/share'),
+        ]);
+        const { uri } = await Filesystem.writeFile({
+          path: fileName,
+          data: dataUrl.split(',')[1],
+          directory: Directory.Cache,
+        });
+        await Share.share({ title: fileName, files: [uri] }).catch((err: unknown) => {
+          // 사용자가 공유 시트를 닫은 경우는 실패가 아니다
+          if (!String((err as Error)?.message || err).toLowerCase().includes('cancel')) throw err;
+        });
+        return;
+      }
+
       const link = document.createElement('a');
-      link.download = `${productTitle || '상세페이지'}.png`;
-      link.href = canvas.toDataURL('image/png');
+      link.download = fileName;
+      link.href = dataUrl;
+      document.body.appendChild(link);
       link.click();
+      link.remove();
     } catch (err) {
       console.error('Image download error:', err);
-      alert('이미지 다운로드에 실패했습니다. 다시 시도해주세요.');
+      toast.error('이미지 저장에 실패했습니다. 다시 시도해주세요.');
     } finally {
       setDownloading(false);
     }

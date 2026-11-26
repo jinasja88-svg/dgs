@@ -49,6 +49,12 @@ export default function Header() {
   }, []);
 
   const handleLogout = async () => {
+    // 앱: 로그아웃한 기기로 다른 사람의 주문 알림이 가지 않도록 토큰부터 제거
+    const { isNative } = await import('@/lib/capacitor');
+    if (isNative) {
+      const { unregisterPushToken } = await import('@/lib/native-push');
+      await unregisterPushToken();
+    }
     await supabase.auth.signOut();
     window.location.href = '/';
   };
@@ -80,6 +86,7 @@ export default function Header() {
             <div className="flex items-center gap-2 lg:gap-3">
               <Link
                 href="/cart"
+                aria-label="장바구니"
                 className="relative p-2 text-text-secondary hover:text-primary transition-colors"
               >
                 <ShoppingCart className="w-5 h-5" />
@@ -115,8 +122,18 @@ export default function Header() {
                 </Link>
               )}
 
+              {/* 모바일: 마이페이지(비로그인 시 로그인) 바로가기 */}
+              <Link
+                href={user ? '/mypage' : '/login'}
+                aria-label={user ? '마이페이지' : '로그인'}
+                className="md:hidden p-2 text-text-secondary hover:text-primary transition-colors"
+              >
+                <User className="w-5 h-5" />
+              </Link>
+
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
+                aria-label="메뉴 열기"
                 className="md:hidden p-2 text-text-secondary hover:text-primary transition-colors"
               >
                 <Menu className="w-6 h-6" />

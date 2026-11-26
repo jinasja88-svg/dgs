@@ -288,9 +288,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
         <ArrowLeft className="w-4 h-4" /> 검색 결과로
       </Link>
 
-      <div className="grid md:grid-cols-2 gap-8">
-        {/* Image Gallery */}
-        <div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        {/* Image Gallery — min-w-0: 썸네일 가로 스크롤 줄이 그리드 칸을 화면 밖으로 밀어내지 않게 */}
+        <div className="min-w-0">
           <div className="aspect-square bg-white rounded-[var(--radius-lg)] overflow-hidden flex items-center justify-center border border-border-light">
             {displayProduct!.images[selectedImageIndex] ? (
               <img
@@ -515,6 +515,20 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
 
       {/* 1688 상세 페이지 */}
       <DetailSection productId={productId} />
+      {/* 모바일 하단 고정 구매 바 — 스크롤 위치와 무관하게 담기/주문 가능 */}
+      <MobileActionBarSpacer />
+      <div className="md:hidden fixed inset-x-0 bottom-[calc(var(--mobile-bottom-nav-height)+var(--safe-area-bottom))] z-30 h-16 bg-white border-t border-border px-3 flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] text-text-tertiary leading-tight">총 결제 금액</p>
+          <p className="text-base font-bold text-primary leading-tight truncate">{formatPrice(totalPrice)}</p>
+        </div>
+        <Button variant="secondary" onClick={handleAddToCart} aria-label="장바구니 담기" className="flex-shrink-0 px-3">
+          <ShoppingCart className="w-5 h-5" />
+        </Button>
+        <Button onClick={handleOrder} isLoading={isOrdering} className="flex-shrink-0">
+          소싱 주문하기
+        </Button>
+      </div>
     </div>
   );
 }
@@ -861,4 +875,23 @@ function DetailSection({ productId }: { productId: string }) {
       </div>
     </div>
   );
+}
+
+/**
+ * 하단 고정 구매 바 높이만큼 본문을 띄우고, 고객센터 플로팅 버튼이 바를 가리지 않게
+ * 전역 CSS 변수로 높이를 알린다 (SupportChatWidget 이 참조).
+ */
+function MobileActionBarSpacer() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const apply = () => root.style.setProperty('--mobile-action-bar-height', mq.matches ? '4rem' : '0px');
+    apply();
+    mq.addEventListener('change', apply);
+    return () => {
+      mq.removeEventListener('change', apply);
+      root.style.removeProperty('--mobile-action-bar-height');
+    };
+  }, []);
+  return <div className="md:hidden h-16" aria-hidden="true" />;
 }

@@ -1,4 +1,6 @@
 import { isNative, platform } from './capacitor';
+import { NATIVE_APP_SCHEME, getSafeRedirectPath } from './native-scheme';
+import { initPushNotifications } from './native-push';
 
 /** 네이티브 앱 초기화 — providers.tsx에서 한 번만 호출 */
 export async function initNativeApp(): Promise<void> {
@@ -21,6 +23,36 @@ export async function initNativeApp(): Promise<void> {
       }
     });
   }
+
+  // ── 딥링크 복귀 (OAuth 로그인 완료 → 앱) ──
+  // 시스템 브라우저에서 인증을 마치면 com.naturebalance.ddalkkak://callback?code=... 로 돌아온다.
+  // PKCE 검증값은 이 웹뷰의 쿠키에 있으므로, 웹뷰에서 /callback 을 열어 서버가 세션을 교환하게 한다.
+  App.addListener('appUrlOpen', ({ url }) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return;
+    }
+    if (parsed.protocol !== `${NATIVE_APP_SCHEME}:` || parsed.host !== 'callback') return;
+
+    Browser.close().catch(() => {
+      // Android는 close 미지원 — Custom Tab은 앱 복귀 시 뒤로 밀려난다
+    });
+
+    const code = parsed.searchParams.get('code');
+    if (!code) {
+      window.location.href = '/login?error=auth_failed';
+      return;
+    }
+    const redirect = getSafeRedirectPath(parsed.searchParams.get('redirect'));
+    window.location.href = `/callback?code=${encodeURIComponent(code)}&redirect=${encodeURIComponent(redirect)}`;
+  });
+
+  // ── 푸시 알림 ──
+  initPushNotifications().catch(() => {
+    // 푸시 미설정 환경(시뮬레이터 등)에서는 무시
+  });
 
   // ── StatusBar 스타일 (흰 배경 + 어두운 아이콘) ──
   try {

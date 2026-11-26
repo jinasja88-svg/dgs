@@ -40,9 +40,7 @@ yarn-error.log*
 # vercel
 .vercel
 
-# Capacitor native projects
-/android/
-/ios/
+# Capacitor web bundle placeholder (native projects android/ and ios/ are committed)
 
 # typescript
 *.tsbuildinfo

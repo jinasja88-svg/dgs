@@ -63,6 +63,17 @@ AI-powered Korean marketing page generator. Takes a 1688 product URL → fetches
 
 The `Generated13SectionContent` type (in `src/types/index.ts`) defines the full 13-section structure: hero, pain, problem, solution, how_it_works, benefits, social_proof, target_filter, faq, final_cta, trust_text.
 
+### Mobile App (Capacitor)
+
+iOS/Android apps are a Capacitor 8 shell that loads the live site (`server.url` = `https://ddkksc.com`, override with `CAPACITOR_SERVER_URL`). App ID / URL scheme: `com.naturebalance.ddalkkak` (`src/lib/native-scheme.ts`). Native projects live in `ios/` and `android/` and are committed.
+
+- **`src/lib/native-init.ts`** — runs once in the app: back button, status bar, offline toast, external links → system browser, OAuth deep-link return (`appUrlOpen`), push init.
+- **OAuth in the app** — `login/page.tsx` opens the provider in the system browser (`skipBrowserRedirect`) with `redirectTo: com.naturebalance.ddalkkak://callback`; the listener then loads `/callback?code=...` in the WebView, where the PKCE verifier cookie lives. Apple login button is shown on iOS only.
+- **Push** — `src/lib/native-push.ts` (client registration), `/api/push/register`, `push_tokens` table (service role only), `src/lib/push.ts` (`sendPushToUser`: FCM v1 for Android, direct APNs for iOS). Order-status pushes are sent from `PATCH /api/admin/sourcing-orders/[id]`, which the admin order page uses.
+- **Payment app handoff** — `allowNavigation: ['*']` keeps PG pages in the WebView; the native `AppLinkPlugin` (iOS: `AppDelegate.swift`, Android: `AppLinkPlugin.java`) hands card/easy-pay app schemes to the OS. PortOne gets `appScheme` when native.
+- **Account deletion** — `DELETE /api/account` (UI in `/mypage/profile`): removes personal data, soft-deletes the auth user, keeps order records (5-year legal retention).
+- Commands: `npm run cap:fallback && npx cap sync`, then `npm run cap:ios` / `npm run cap:android`. Icons: edit `assets/*.svg` → regenerate `assets/icon.png`/`splash.png` → `npx capacitor-assets generate --ios --android`.
+
 ### Legacy: Direct MTOP Integration (`src/lib/ali1688/`)
 
 Previously used for direct 1688 MTOP protocol calls via Squid proxy. Now replaced by TMAPI. Retained in case direct access is needed (image upload, product page scraping).
@@ -165,6 +176,9 @@ ADMIN_EMAILS                   # Comma-separated admin email whitelist
 LLM_PROVIDER                   # huggingface (default) or gemini
 HUGGINGFACE_API_TOKEN          # HF Serverless API token (hf_...)
 GEMINI_API_KEY                 # Required only when LLM_PROVIDER=gemini
+FCM_SERVICE_ACCOUNT_JSON       # Android push — Firebase service account JSON (raw or base64)
+APNS_KEY_ID / APNS_TEAM_ID / APNS_PRIVATE_KEY  # iOS push — APNs auth key (.p8 contents)
+APNS_ENV                       # Optional — 'sandbox' for Xcode dev builds, default production
 EXCHANGE_RATE_API_KEY          # Optional — paid tier for exchange rates
 ALI1688_HTTPS_PROXY            # Optional — legacy Squid proxy (not needed with TMAPI)
 ```

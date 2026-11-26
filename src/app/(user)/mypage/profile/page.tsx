@@ -18,6 +18,9 @@ export default function ProfilePage() {
   const [preferredCategories, setPreferredCategories] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
   const supabase = createClient();
 
   const { data: categories } = useQuery<SourcingCategory[]>({
@@ -90,6 +93,30 @@ export default function ProfilePage() {
     setIsSaving(false);
   };
 
+  const handleDeleteAccount = async () => {
+    if (deleteConfirm !== '탈퇴' || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const { isNative } = await import('@/lib/capacitor');
+      if (isNative) {
+        const { unregisterPushToken } = await import('@/lib/native-push');
+        await unregisterPushToken();
+      }
+      const res = await fetch('/api/account', { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || '탈퇴 처리에 실패했습니다.');
+        setIsDeleting(false);
+        return;
+      }
+      toast.success('탈퇴가 완료되었습니다. 이용해주셔서 감사합니다.');
+      window.location.href = '/';
+    } catch {
+      toast.error('네트워크 오류로 탈퇴하지 못했습니다. 다시 시도해주세요.');
+      setIsDeleting(false);
+    }
+  };
+
   return (
     <div className="max-w-lg mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumb items={[{ label: '마이페이지', href: '/mypage' }, { label: '프로필 편집' }]} />
@@ -153,6 +180,54 @@ export default function ProfilePage() {
           저장하기
         </Button>
       </form>
+
+      {/* 회원탈퇴 */}
+      <section className="mt-12 pt-6 border-t border-border">
+        <h2 className="text-sm font-semibold text-text-primary mb-1.5">회원탈퇴</h2>
+        <p className="text-xs text-text-tertiary leading-relaxed mb-3">
+          탈퇴하면 프로필, 배송지, 찜목록, 검색 기록이 즉시 삭제되며 복구할 수 없습니다.
+          주문·결제 기록은 관련 법령에 따라 5년간 보관한 뒤 파기합니다.
+          진행 중인 주문이 있으면 배송 완료 또는 취소 후 탈퇴할 수 있습니다.
+        </p>
+        {!deleteOpen ? (
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="text-sm text-danger underline underline-offset-2"
+          >
+            회원탈퇴 진행
+          </button>
+        ) : (
+          <div className="p-4 border border-danger/30 bg-danger-5 rounded-[var(--radius-md)] space-y-3">
+            <Input
+              label="확인을 위해 '탈퇴'를 입력해주세요"
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value.trim())}
+              placeholder="탈퇴"
+            />
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="flex-1"
+                onClick={() => { setDeleteOpen(false); setDeleteConfirm(''); }}
+              >
+                취소
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                className="flex-1"
+                isLoading={isDeleting}
+                disabled={deleteConfirm !== '탈퇴'}
+                onClick={handleDeleteAccount}
+              >
+                탈퇴하기
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

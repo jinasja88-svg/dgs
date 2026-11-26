@@ -15,6 +15,8 @@ import {
   getRemoteAreaSurcharge,
 } from '@/lib/shipping';
 import { openPostcodeSearch } from '@/lib/daum-postcode';
+import { isNative } from '@/lib/capacitor';
+import { NATIVE_APP_SCHEME } from '@/lib/native-scheme';
 import Button from '@/components/ui/Button';
 import type { SourcingCartItem, BusinessInfo } from '@/types';
 
@@ -334,6 +336,8 @@ export default function CheckoutPage() {
           email: userEmail, // 이니시스 V2 일반결제 필수
         },
         redirectUrl: `${window.location.origin}/checkout/success`,
+        // 앱: 카드사·간편결제 앱에서 인증을 마친 뒤 이 앱으로 돌아오기 위한 스킴
+        ...(isNative && { appScheme: `${NATIVE_APP_SCHEME}://` }),
       });
 
       if (!payment || payment.code !== undefined) {

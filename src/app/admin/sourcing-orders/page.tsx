@@ -46,14 +46,17 @@ export default function AdminSourcingOrdersPage() {
     if (!selectedOrder) return;
     setIsUpdating(true);
 
-    const { error } = await supabase
-      .from('sourcing_orders')
-      .update({
+    // 상태 변경 시 고객 앱 푸시 발송까지 서버에서 처리
+    const res = await fetch(`/api/admin/sourcing-orders/${selectedOrder.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
         status: newStatus,
-        tracking_number: trackingNumber || null,
-        admin_note: adminNote || null,
-      })
-      .eq('id', selectedOrder.id);
+        tracking_number: trackingNumber,
+        admin_note: adminNote,
+      }),
+    }).catch(() => null);
+    const error = !res || !res.ok;
 
     if (error) {
       toast.error('업데이트 실패');

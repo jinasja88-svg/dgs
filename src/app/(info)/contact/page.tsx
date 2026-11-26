@@ -14,12 +14,44 @@ export default function ContactPage() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSubmitting(true);
-    // 실제로는 API를 호출하지만, 여기서는 시뮬레이션
-    await new Promise((r) => setTimeout(r, 1000));
-    toast.success('문의가 접수되었습니다. 빠른 시일 내에 답변드리겠습니다.');
-    (e.target as HTMLFormElement).reset();
-    setIsSubmitting(false);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const field = (key: string) => String(fd.get(key) || '').trim();
+    const contactLines = [
+      `이름: ${field('name')}`,
+      `이메일: ${field('email')}`,
+      field('phone') && `연락처: ${field('phone')}`,
+    ].filter(Boolean);
+
+    try {
+      const res = await fetch('/api/cs/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: 'other',
+          title: field('subject'),
+          content: `${contactLines.join('\n')}\n\n${field('message')}`,
+        }),
+      });
+      if (res.status === 401) {
+        toast.error('문의 접수는 로그인 후 이용할 수 있습니다.');
+        window.location.href = '/login?redirect=/contact';
+        return;
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || '문의 접수에 실패했습니다. 잠시 후 다시 시도해주세요.');
+        return;
+      }
+      toast.success('문의가 접수되었습니다. 답변은 마이페이지 > 1:1 문의에서 확인할 수 있습니다.');
+      form.reset();
+    } catch {
+      toast.error('네트워크 오류로 문의를 접수하지 못했습니다.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
