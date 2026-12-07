@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "829456879779",
+    "project_id": "ddalkkak-5f773",
+    "storage_bucket": "ddalkkak-5f773.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:829456879779:android:45e96f8ce4a4336499ef16",
+        "android_client_info": {
+          "package_name": "com.naturebalance.ddalkkak"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCbfrZr2RgcI6vDOiwr8Lddg7_I-sJaMfI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
