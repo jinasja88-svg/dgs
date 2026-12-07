@@ -16,8 +16,27 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // 업로드 키: 저장소 밖 properties 파일 경로를 ANDROID_UPLOAD_KEYSTORE_PROPERTIES 로 지정
+    // (기본값: 저장소 상위의 keys/ddalkkak-upload.properties). 파일이 없으면 서명 없이 빌드된다.
+    def uploadPropsPath = System.getenv('ANDROID_UPLOAD_KEYSTORE_PROPERTIES') ?: "${rootDir}/../../keys/ddalkkak-upload.properties"
+    def uploadPropsFile = file(uploadPropsPath)
+    signingConfigs {
+        if (uploadPropsFile.exists()) {
+            def props = new Properties()
+            uploadPropsFile.withInputStream { props.load(it) }
+            upload {
+                storeFile file(props['storeFile'])
+                storePassword props['storePassword']
+                keyAlias props['keyAlias']
+                keyPassword props['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadPropsFile.exists()) {
+                signingConfig signingConfigs.upload
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
