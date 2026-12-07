@@ -42,7 +42,7 @@ export default function FilterSidebar({
     <>
       {isDrawer && visible && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-[60] bg-black/50 lg:hidden"
           onClick={onClose}
           aria-hidden
         />
@@ -51,7 +51,7 @@ export default function FilterSidebar({
         className={cn(
           isDrawer
             ? cn(
-                'fixed top-0 bottom-0 left-0 z-50 w-[85%] max-w-sm bg-canvas overflow-y-auto lg:hidden transition-transform',
+                'fixed top-0 bottom-0 left-0 z-[60] w-[85%] max-w-sm bg-canvas overflow-y-auto overscroll-contain lg:hidden transition-transform pt-[var(--safe-area-top)]',
                 visible ? 'translate-x-0' : '-translate-x-full'
               )
             : 'hidden lg:block w-36 flex-shrink-0'
@@ -136,7 +136,7 @@ export default function FilterSidebar({
           </Section>
 
           {isDrawer && (
-            <div className="flex items-center gap-2 pt-4 border-t border-hairline-soft sticky bottom-0 bg-canvas pb-2">
+            <div className="flex items-center gap-2 pt-4 border-t border-hairline-soft sticky bottom-0 bg-canvas pb-[calc(0.5rem+var(--safe-area-bottom))]">
               <button
                 onClick={onReset}
                 className="flex-1 h-11 rounded-[var(--radius-sm)] border border-ink text-ink font-medium"

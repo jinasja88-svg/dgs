@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Headphones } from 'lucide-react';
 import { openSupportChat } from '@/lib/support-chat';
 
@@ -13,8 +14,11 @@ const infoLinks = [
 ];
 
 export default function Footer() {
+  const pathname = usePathname();
+  // 앱(웹뷰)에서는 globals.css 규칙으로 숨기고, 사업자 정보를 찾을 수 있는 화면에서만 보여준다
+  const showInApp = pathname === '/mypage' || pathname === '/about';
   return (
-    <footer className="bg-surface border-t border-border">
+    <footer data-site-footer data-show-in-app={showInApp} className="bg-surface border-t border-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-10">
 
         {/* 상단: 브랜드 + 링크 */}

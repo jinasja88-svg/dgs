@@ -13,17 +13,34 @@ export default function MyPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [orders, setOrders] = useState<SourcingOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [counts, setCounts] = useState({ total: 0, shipping: 0, delivered: 0 });
   const supabase = createClient();
 
   useEffect(() => {
     async function load() {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) {
+        // 세션이 만료된 경우 — 로딩 화면에 머물지 않고 로그인으로 보낸다
+        window.location.href = '/login?redirect=/mypage';
+        return;
+      }
 
-      const [profileRes, ordersRes] = await Promise.all([
+      // 건수는 최근 5건이 아니라 전체 기준으로 센다
+      const countOrders = (status?: string) => {
+        let q = supabase.from('sourcing_orders').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
+        q = status ? q.eq('status', status) : q.neq('status', 'cancelled');
+        return q;
+      };
+      const [profileRes, ordersRes, totalRes, shippingRes, deliveredRes] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).single(),
-        supabase.from('sourcing_orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(5),
+        supabase.from('sourcing_orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(3),
+        countOrders(),
+        countOrders('shipping'),
+        countOrders('delivered'),
       ]);
+      setCounts({ total: totalRes.count ?? 0, shipping: shippingRes.count ?? 0, delivered: deliveredRes.count ?? 0 });
+      if (ordersRes.error) setLoadError(true);
 
       let profileData = profileRes.data;
       if (!profileData) {
@@ -39,7 +56,10 @@ export default function MyPage() {
       if (ordersRes.data) setOrders(ordersRes.data as SourcingOrder[]);
       setLoading(false);
     }
-    load();
+    load().catch(() => {
+      setLoadError(true);
+      setLoading(false);
+    });
   }, []);
 
   if (loading) {
@@ -54,9 +74,9 @@ export default function MyPage() {
   }
 
   const summaryCards = [
-    { icon: ShoppingBag, label: '소싱 주문', value: orders.length, href: '/sourcing-orders' },
-    { icon: Package, label: '배송중', value: orders.filter((o) => o.status === 'shipping').length, href: '/sourcing-orders' },
-    { icon: Star, label: '완료', value: orders.filter((o) => o.status === 'delivered').length, href: '/sourcing-orders' },
+    { icon: ShoppingBag, label: '소싱 주문', value: counts.total, href: '/sourcing-orders' },
+    { icon: Package, label: '배송중', value: counts.shipping, href: '/sourcing-orders' },
+    { icon: Star, label: '완료', value: counts.delivered, href: '/sourcing-orders' },
   ];
 
   return (
@@ -64,13 +84,13 @@ export default function MyPage() {
       <h1 className="text-2xl font-bold text-text-primary mb-6">마이페이지</h1>
 
       {/* Profile summary */}
-      <div className="bg-white border border-border rounded-[var(--radius-lg)] p-6 mb-6 flex items-center gap-4">
+      <div className="bg-white border border-border rounded-[var(--radius-lg)] p-4 sm:p-6 mb-6 flex flex-wrap items-center gap-4">
         <div className="w-14 h-14 bg-primary-5 rounded-full flex items-center justify-center">
           <User className="w-7 h-7 text-primary" />
         </div>
-        <div className="flex-1">
-          <h2 className="font-semibold text-text-primary">{profile?.name || '사용자'}</h2>
-          <p className="text-sm text-text-tertiary">{profile?.email}</p>
+        <div className="flex-1 min-w-0">
+          <h2 className="font-semibold text-text-primary truncate">{profile?.name || '사용자'}</h2>
+          <p className="text-sm text-text-tertiary truncate">{profile?.email}</p>
         </div>
         <div className="flex items-center gap-3">
           {profile?.role === 'admin' && (
@@ -92,14 +112,14 @@ export default function MyPage() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid sm:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-8">
         {summaryCards.map((card) => (
           <Link
             key={card.label}
             href={card.href}
-            className="bg-white border border-border rounded-[var(--radius-lg)] p-5 hover:shadow-card-hover transition-shadow"
+            className="bg-white border border-border rounded-[var(--radius-lg)] p-3 sm:p-5 hover:shadow-card-hover transition-shadow"
           >
-            <div className="flex items-center gap-3 mb-2">
+            <div className="flex items-center gap-2 sm:gap-3 mb-2">
               <card.icon className="w-5 h-5 text-primary" />
               <span className="text-sm text-text-secondary">{card.label}</span>
             </div>
@@ -111,14 +131,16 @@ export default function MyPage() {
       {/* Quick links */}
       <div className="grid sm:grid-cols-2 gap-3 mb-8">
         {[
-          { label: '소싱 주문 내역', href: '/sourcing-orders' },
-          { label: '주문 내역', href: '/mypage/orders' },
+          { label: '주문 내역', href: '/sourcing-orders' },
           { label: '배송지 관리', href: '/mypage/addresses' },
-          { label: '찜목록', href: '/wishlist' },
           { label: '리뷰 관리', href: '/mypage/reviews' },
-          { label: '프로필 설정', href: '/mypage/profile' },
           { label: '1:1 문의', href: '/mypage/inquiries' },
           { label: '반품/교환', href: '/mypage/returns' },
+          { label: '프로필 설정 · 회원 탈퇴', href: '/mypage/profile' },
+          { label: '쿠팡 분석 (셀러 도구)', href: '/coupang' },
+          { label: '상세페이지 생성 (셀러 도구)', href: '/detail-generator' },
+          { label: '공지사항', href: '/notices' },
+          { label: '이용안내 · FAQ', href: '/faq' },
         ].map((link) => (
           <Link
             key={link.href}
@@ -133,7 +155,11 @@ export default function MyPage() {
 
       {/* Recent orders */}
       <h2 className="text-lg font-semibold mb-4">최근 소싱 주문</h2>
-      {!orders.length ? (
+      {loadError ? (
+        <p role="alert" className="text-sm text-text-secondary py-8 text-center">
+          주문 내역을 불러오지 못했습니다. <Link href="/sourcing-orders" className="underline">주문 목록에서 다시 확인</Link>
+        </p>
+      ) : !orders.length ? (
         <p className="text-sm text-text-tertiary py-8 text-center">주문 내역이 없습니다.</p>
       ) : (
         <div className="space-y-3">

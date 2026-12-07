@@ -5,6 +5,7 @@ import { logApiCall } from '@/lib/api-logger';
 import { getCached, setCached } from '@/lib/persistent-cache';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { consumeDailyQuota } from '@/lib/usage-quota';
+import { RateLimitError } from '@/lib/rate-limit';
 import { createHash } from 'node:crypto';
 
 export async function POST(request: NextRequest) {
@@ -68,8 +69,10 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(responseBody);
   } catch (err) {
+    if (err instanceof RateLimitError) {
+      return NextResponse.json({ error: err.message }, { status: 429 });
+    }
     console.error('Image search error:', err);
-    const message = err instanceof Error ? err.message : '이미지 검색 중 오류가 발생했습니다';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: '이미지 검색 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' }, { status: 500 });
   }
 }

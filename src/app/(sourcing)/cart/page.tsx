@@ -4,7 +4,8 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Minus, Plus, Trash2, ShoppingCart, ArrowLeft } from 'lucide-react';
-import { getCart, updateCartQty, removeFromCart, clearCart } from '@/lib/cart';
+import toast from 'react-hot-toast';
+import { getCart, updateCartQty, removeFromCart, clearCart, addToCart } from '@/lib/cart';
 import { formatPrice } from '@/lib/utils';
 import { DOMESTIC_SHIPPING_FEE } from '@/lib/shipping';
 import Button from '@/components/ui/Button';
@@ -30,14 +31,48 @@ export default function CartPage() {
     reload();
   };
 
-  const handleRemove = (item: SourcingCartItem) => {
-    removeFromCart(item.product_id, item.sku_id);
+  const handleQtyInput = (item: SourcingCartItem, raw: string) => {
+    const parsed = parseInt(raw.replace(/\D/g, '').slice(0, 7), 10);
+    updateCartQty(item.product_id, item.sku_id, Math.max(item.min_order || 1, parsed || 0));
     reload();
   };
 
+  // 한 번의 탭으로 지워지므로 되돌리기를 제공한다
+  const restore = (removed: SourcingCartItem[]) => {
+    removed.forEach((r) => addToCart(r));
+    reload();
+  };
+  const undoToast = (message: string, removed: SourcingCartItem[]) =>
+    toast(
+      (t) => (
+        <span className="flex items-center gap-3 text-sm">
+          {message}
+          <button
+            type="button"
+            className="font-semibold text-primary-active underline"
+            onClick={() => {
+              restore(removed);
+              toast.dismiss(t.id);
+            }}
+          >
+            되돌리기
+          </button>
+        </span>
+      ),
+      { duration: 6000 }
+    );
+
+  const handleRemove = (item: SourcingCartItem) => {
+    removeFromCart(item.product_id, item.sku_id);
+    reload();
+    undoToast('상품을 삭제했습니다.', [item]);
+  };
+
   const handleClear = () => {
+    const removed = items;
     clearCart();
     reload();
+    undoToast('장바구니를 비웠습니다.', removed);
   };
 
   // price_krw is already the displayed Ddalkkak unit price (margin baked in by mapper).
@@ -69,7 +104,7 @@ export default function CartPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <Link href="/shop" className="text-muted hover:text-ink transition-colors">
+          <Link href="/shop" aria-label="쇼핑 계속하기" className="w-11 h-11 -ml-3 flex items-center justify-center text-muted hover:text-ink transition-colors">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <h1 className="text-xl font-bold text-ink">
@@ -77,8 +112,9 @@ export default function CartPage() {
           </h1>
         </div>
         <button
+          type="button"
           onClick={handleClear}
-          className="text-sm text-muted hover:text-error transition-colors"
+          className="text-sm text-muted hover:text-error transition-colors py-3 pl-3"
         >
           전체 삭제
         </button>
@@ -120,25 +156,43 @@ export default function CartPage() {
                   )}
                   <div className="flex items-center justify-between">
                     {/* 수량 조절 */}
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center">
                       <button
+                        type="button"
+                        aria-label="수량 줄이기"
                         onClick={() => handleQty(item, -1)}
                         disabled={item.quantity <= (item.min_order || 1)}
-                        className="w-7 h-7 rounded-full border border-hairline flex items-center justify-center hover:bg-surface-soft disabled:opacity-40 transition-colors"
+                        className="w-11 h-11 -ml-2 flex items-center justify-center disabled:opacity-40"
                       >
-                        <Minus className="w-3 h-3" />
+                        <span className="w-8 h-8 rounded-full border border-hairline flex items-center justify-center">
+                          <Minus className="w-3.5 h-3.5" />
+                        </span>
                       </button>
-                      <span className="text-sm font-medium w-6 text-center">{item.quantity}</span>
+                      <input
+                        key={`${key}:${item.quantity}`}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        aria-label="수량"
+                        defaultValue={item.quantity}
+                        onBlur={(e) => handleQtyInput(item, e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                        className="w-14 h-9 text-center text-base font-medium border border-hairline rounded-[var(--radius-sm)] focus:outline-none focus:border-primary"
+                      />
                       <button
+                        type="button"
+                        aria-label="수량 늘리기"
                         onClick={() => handleQty(item, 1)}
-                        className="w-7 h-7 rounded-full border border-hairline flex items-center justify-center hover:bg-surface-soft transition-colors"
+                        className="w-11 h-11 flex items-center justify-center"
                       >
-                        <Plus className="w-3 h-3" />
+                        <span className="w-8 h-8 rounded-full border border-hairline flex items-center justify-center">
+                          <Plus className="w-3.5 h-3.5" />
+                        </span>
                       </button>
                     </div>
 
                     {/* 가격 + 삭제 */}
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1">
                       <div className="text-right">
                         <p className="text-sm font-bold text-ink">
                           {formatPrice(item.price_krw * item.quantity)}
@@ -148,8 +202,10 @@ export default function CartPage() {
                         </p>
                       </div>
                       <button
+                        type="button"
+                        aria-label={`${item.title} 삭제`}
                         onClick={() => handleRemove(item)}
-                        className="text-muted hover:text-error transition-colors"
+                        className="w-11 h-11 -mr-3 flex items-center justify-center text-muted hover:text-error transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -163,7 +219,7 @@ export default function CartPage() {
 
         {/* 결제 요약 */}
         <div className="lg:col-span-1">
-          <div className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5 sticky top-4">
+          <div className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5 sticky top-20">
             <h2 className="text-sm font-semibold mb-4">결제 요약</h2>
             <div className="space-y-2.5 text-sm mb-4">
               <div className="flex justify-between">
@@ -174,15 +230,20 @@ export default function CartPage() {
                 </div>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">배송비 (예상)</span>
+                <span className="text-muted">국내 배송비 (예상)</span>
                 <span>{formatPrice(SHIPPING_FEE)}</span>
               </div>
-              <div className="border-t border-hairline pt-2.5 flex justify-between font-bold text-base">
-                <span>총 결제 금액</span>
-                <span className="text-primary">{formatPrice(total)}</span>
+              <div className="flex justify-between">
+                <span className="text-muted">국제운송 · 통관비</span>
+                <span className="text-body">별도 견적</span>
               </div>
-              <p className="text-[11px] text-muted leading-relaxed">
-                국내 기본 배송비 기준이며, 제주·도서산간은 결제 단계에서 +3,000원이 적용됩니다.
+              <div className="border-t border-hairline pt-2.5 flex justify-between font-bold text-base">
+                <span>지금 결제할 금액</span>
+                <span className="text-primary-active">{formatPrice(total)}</span>
+              </div>
+              <p className="text-xs text-body leading-relaxed">
+                국제운송비와 통관비(관·부가세)는 무게·부피 확인 후 견적을 따로 안내드리며 이 금액에 포함되어 있지 않습니다.
+                제주·도서산간은 결제 단계에서 +3,000원이 적용됩니다. 소싱 주문은 사업자 회원 전용입니다.
               </p>
             </div>
             <Button

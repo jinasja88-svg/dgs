@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Menu, User, LogOut, ShoppingCart } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
@@ -16,6 +17,9 @@ export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const supabase = createClient();
+  // 로그인 후 보던 화면으로 돌아오도록 현재 경로를 넘긴다
+  const pathname = usePathname();
+  const loginHref = pathname && pathname !== '/' && !pathname.startsWith('/login') ? `/login?redirect=${encodeURIComponent(pathname)}` : '/login';
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -87,7 +91,7 @@ export default function Header() {
               <Link
                 href="/cart"
                 aria-label="장바구니"
-                className="relative p-2 text-text-secondary hover:text-primary transition-colors"
+                className="relative hidden md:block p-2 text-text-secondary hover:text-primary transition-colors"
               >
                 <ShoppingCart className="w-5 h-5" />
                 {cartCount > 0 && (
@@ -107,34 +111,38 @@ export default function Header() {
                     마이페이지
                   </Link>
                   <button
+                    type="button"
                     onClick={handleLogout}
-                    className="flex items-center gap-1.5 text-sm text-text-tertiary hover:text-danger transition-colors"
+                    aria-label="로그아웃"
+                    className="flex items-center gap-1.5 p-2 text-sm text-text-tertiary hover:text-danger transition-colors"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
                 <Link
-                  href="/login"
+                  href={loginHref}
                   className="hidden md:inline-flex items-center px-4 py-2 bg-primary text-white text-[15px] font-bold rounded-[var(--radius-md)] hover:bg-primary-60 transition-colors"
                 >
                   로그인
                 </Link>
               )}
 
-              {/* 모바일: 마이페이지(비로그인 시 로그인) 바로가기 */}
-              <Link
-                href={user ? '/mypage' : '/login'}
-                aria-label={user ? '마이페이지' : '로그인'}
-                className="md:hidden p-2 text-text-secondary hover:text-primary transition-colors"
-              >
-                <User className="w-5 h-5" />
-              </Link>
+              {/* 모바일: 장바구니·마이는 하단 탭에 있다. 비로그인이면 로그인 버튼만 보여준다 */}
+              {!user && (
+                <Link
+                  href={loginHref}
+                  className="md:hidden inline-flex items-center min-h-11 px-3 text-sm font-semibold text-primary-active"
+                >
+                  로그인
+                </Link>
+              )}
 
               <button
+                type="button"
                 onClick={() => setIsMobileMenuOpen(true)}
                 aria-label="메뉴 열기"
-                className="md:hidden p-2 text-text-secondary hover:text-primary transition-colors"
+                className="md:hidden w-11 h-11 flex items-center justify-center text-text-secondary hover:text-primary transition-colors"
               >
                 <Menu className="w-6 h-6" />
               </button>

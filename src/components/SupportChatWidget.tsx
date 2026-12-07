@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Headphones, X, Send } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { SUPPORT_CHAT_OPEN_EVENT } from '@/lib/support-chat';
@@ -21,6 +22,7 @@ interface ChatMessage {
  * (비로그인 시 로그인 안내 → /contact 폼 폴백 가능).
  */
 export default function SupportChatWidget() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -193,7 +195,7 @@ export default function SupportChatWidget() {
             <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
               <p className="text-sm text-ink">실시간 상담은 로그인 후 이용할 수 있어요.</p>
               <Link
-                href="/login?redirect=/shop"
+                href={`/login?redirect=${encodeURIComponent(pathname || '/shop')}`}
                 className="px-4 py-2 bg-primary text-white text-sm font-semibold rounded-[var(--radius-md)] hover:bg-primary-60 transition-colors"
               >
                 로그인하기
@@ -249,6 +251,8 @@ export default function SupportChatWidget() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="메시지를 입력하세요"
+                  aria-label="메시지"
+                  maxLength={2000}
                   className="flex-1 px-3 py-2 border border-hairline rounded-full text-sm focus:outline-none focus:border-ink bg-canvas"
                 />
                 <button

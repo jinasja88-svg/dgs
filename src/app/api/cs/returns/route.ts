@@ -27,6 +27,9 @@ export async function POST(request: NextRequest) {
   if (!order_id || !return_type || !reason || !detail) {
     return NextResponse.json({ error: '필수 항목이 누락되었습니다' }, { status: 400 });
   }
+  if (typeof detail !== 'string' || detail.length > 5000) {
+    return NextResponse.json({ error: '상세 내용은 5,000자까지 입력할 수 있습니다' }, { status: 400 });
+  }
 
   // 1. Verify order ownership
   const { data: order } = await supabase

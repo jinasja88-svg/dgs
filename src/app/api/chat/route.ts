@@ -111,6 +111,9 @@ export async function POST(request: Request) {
   if (!text) {
     return NextResponse.json({ error: '메시지를 입력해주세요' }, { status: 400 });
   }
+  if (text.length > 2000) {
+    return NextResponse.json({ error: '메시지는 2,000자까지 보낼 수 있습니다' }, { status: 400 });
+  }
 
   const admin = createAdminClient();
   const { conversation, error: convError } = await getOrCreateConversation(user!.id);

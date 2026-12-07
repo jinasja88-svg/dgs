@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import * as PortOne from '@portone/browser-sdk/v2';
 import { ArrowLeft, Building2, CreditCard, MapPin, Search, ShieldCheck, Wallet } from 'lucide-react';
 import { clearBuyNow, clearCart, getBuyNowItems, getCart } from '@/lib/cart';
 import { formatPrice } from '@/lib/utils';
@@ -15,8 +14,7 @@ import {
   getRemoteAreaSurcharge,
 } from '@/lib/shipping';
 import { openPostcodeSearch } from '@/lib/daum-postcode';
-import { isNative } from '@/lib/capacitor';
-import { NATIVE_APP_SCHEME } from '@/lib/native-scheme';
+import { payForOrder, getOrderAmount, getOrderName, type PayableOrder } from '@/lib/checkout-payment';
 import Button from '@/components/ui/Button';
 import type { SourcingCartItem, BusinessInfo } from '@/types';
 
@@ -69,11 +67,9 @@ export default function CheckoutPage() {
   // 결제 실패 후 재시도 시 중복 주문 생성을 막기 위해 생성된 주문을 기억
   // 이 체크아웃 화면에서의 주문 생성 요청을 1건으로 묶는 키 (더블클릭·동시 요청 방지)
   const idempotencyKey = useRef<string>(crypto.randomUUID());
-  const [pendingOrder, setPendingOrder] = useState<{
-    order_number: string;
-    amount: number;
-    orderName: string;
-  } | null>(null);
+  // fingerprint: 주문을 만들 때의 입력값. 결제 실패 후 배송지·사업자 정보를 고치면 이전 주문을 재사용하지 않는다.
+  const [pendingOrder, setPendingOrder] = useState<(PayableOrder & { id: string; fingerprint: string }) | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
 
   useEffect(() => {
     const checkoutMode = new URLSearchParams(window.location.search).get('mode');
@@ -89,7 +85,7 @@ export default function CheckoutPage() {
     const supabase = createClient();
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) {
-        router.replace('/login?redirect=/checkout');
+        router.replace(`/login?redirect=${encodeURIComponent(`/checkout${window.location.search}`)}`);
         return;
       }
       setUserEmail(data.user.email || '');
@@ -144,6 +140,19 @@ export default function CheckoutPage() {
       }
     });
   }, [router]);
+
+  // 모바일 하단 고정 결제 바 위로 채팅 버튼이 올라가도록 높이를 알린다 (SupportChatWidget 이 참조)
+  useEffect(() => {
+    const root = document.documentElement;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const apply = () => root.style.setProperty('--mobile-action-bar-height', mq.matches ? '4.5rem' : '0px');
+    apply();
+    mq.addEventListener('change', apply);
+    return () => {
+      mq.removeEventListener('change', apply);
+      root.style.removeProperty('--mobile-action-bar-height');
+    };
+  }, []);
 
   const subtotal = items.reduce((s, i) => s + i.price_krw * i.quantity, 0);
 
@@ -234,43 +243,60 @@ export default function CheckoutPage() {
       { value: submittedShippingAddress.phone, name: 'shipping_phone', label: '연락처' },
       { value: submittedShippingAddress.address, name: 'shipping_address', label: '주소' },
     ].find((field) => !field.value);
+    const form = event.currentTarget;
+    // 어느 칸이 문제인지 표시하고 그 칸으로 이동시킨다
+    const failField = (name: string, message: string) => {
+      setFieldError(name);
+      toast.error(message);
+      const field = form.elements.namedItem(name);
+      if (field instanceof HTMLElement) {
+        field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        field.focus({ preventScroll: true });
+      }
+    };
     if (missingShippingField) {
-      toast.error(`배송지의 ${missingShippingField.label} 항목을 입력해주세요.`);
-      const field = event.currentTarget.elements.namedItem(missingShippingField.name);
-      if (field instanceof HTMLElement) field.focus();
+      if (selectedAddress) {
+        toast.error(`선택한 배송지에 ${missingShippingField.label} 정보가 없습니다. 새 배송지를 입력해주세요.`);
+      } else {
+        failField(missingShippingField.name, `배송지의 ${missingShippingField.label} 항목을 입력해주세요.`);
+      }
       return;
     }
     const regDigits = business.registration_number.replace(/\D/g, '');
-    if (
-      !business.company_name ||
-      !business.representative ||
-      !business.business_type ||
-      !business.business_item ||
-      !business.address ||
-      regDigits.length !== 10
-    ) {
-      toast.error('사업자 정보를 모두 정확히 입력해주세요. (사업자등록번호 10자리)');
+    const missingBusinessField = [
+      { ok: !!business.company_name.trim(), name: 'biz_company_name', label: '상호' },
+      { ok: regDigits.length === 10, name: 'biz_registration_number', label: '사업자등록번호(숫자 10자리)' },
+      { ok: !!business.representative.trim(), name: 'biz_representative', label: '대표자명' },
+      { ok: !!business.business_type.trim(), name: 'biz_business_type', label: '업태' },
+      { ok: !!business.business_item.trim(), name: 'biz_business_item', label: '종목' },
+      { ok: !!business.address.trim(), name: 'biz_address', label: '사업장 주소' },
+    ].find((field) => !field.ok);
+    if (missingBusinessField) {
+      failField(missingBusinessField.name, `사업자 정보의 ${missingBusinessField.label} 항목을 확인해주세요.`);
       return;
     }
     if (!agree.terms || !agree.privacy || !agree.coupang) {
-      toast.error('필수 약관에 모두 동의해주세요.');
+      failField(!agree.terms ? 'agree_terms' : !agree.privacy ? 'agree_privacy' : 'agree_coupang', '필수 약관에 모두 동의해주세요.');
       return;
     }
-
-    const storeId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID;
-    const channelKey =
-      payMethod === 'CARD'
-        ? process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY_CARD
-        : process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY_EASYPAY;
-    if (!storeId || !channelKey) {
-      toast.error('결제 설정이 완료되지 않았습니다. 관리자에게 문의해주세요.');
-      return;
-    }
+    setFieldError(null);
 
     setSubmitting(true);
     try {
-      // 1) 주문 생성 (결제 실패 후 재시도면 기존 pending 주문 재사용)
+      // 1) 주문 생성 (결제 실패 후 재시도면 기존 pending 주문 재사용 — 단, 입력값을 고쳤으면 새로 만든다)
+      const fingerprint = JSON.stringify([items, submittedShippingAddress, business]);
       let order = pendingOrder;
+      if (order && order.fingerprint !== fingerprint) {
+        // 이전 주문은 결제되지 않은 채 남으므로 취소해 둔다 (실패해도 새 주문 진행에는 영향 없음)
+        await fetch(`/api/sourcing/orders/${order.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'cancelled' }),
+        }).catch(() => {});
+        idempotencyKey.current = crypto.randomUUID();
+        setPendingOrder(null);
+        order = null;
+      }
       if (!order) {
         const res = await fetch('/api/sourcing/orders', {
           method: 'POST',
@@ -299,7 +325,7 @@ export default function CheckoutPage() {
         });
 
         if (res.status === 401) {
-          router.replace('/login?redirect=/checkout');
+          router.replace(`/login?redirect=${encodeURIComponent(`/checkout${window.location.search}`)}`);
           return;
         }
         if (!res.ok) {
@@ -309,53 +335,35 @@ export default function CheckoutPage() {
         }
 
         const created = await res.json();
-        const orderName =
-          items.length > 1 ? `${items[0].title} 외 ${items.length - 1}건` : items[0].title;
         order = {
+          id: created.id as string,
           order_number: created.order_number as string,
           // 결제 금액은 서버가 확정한 값 기준 (배송비 서버 재계산 반영)
-          amount:
-            (created.total_krw ?? 0) + (created.shipping_fee ?? 0) + (created.service_fee ?? 0),
-          orderName: orderName.slice(0, 100),
+          amount: getOrderAmount(created),
+          orderName: getOrderName(items),
+          fingerprint,
         };
         setPendingOrder(order);
       }
 
-      // 2) 포트원 결제창 호출 (모바일은 redirectUrl로 이동 후 success 페이지에서 승인 확인)
-      const payment = await PortOne.requestPayment({
-        storeId,
-        channelKey,
-        paymentId: order.order_number,
-        orderName: order.orderName,
-        totalAmount: order.amount,
-        currency: 'CURRENCY_KRW',
+      // 2) 포트원 결제 + 서버 승인 확인 (모바일은 redirectUrl로 이동 후 success 페이지에서 승인 확인)
+      const result = await payForOrder(order, {
         payMethod,
+        source: checkoutSource,
         customer: {
           fullName: submittedShippingAddress.name,
           phoneNumber: submittedShippingAddress.phone,
-          email: userEmail, // 이니시스 V2 일반결제 필수
+          email: userEmail,
         },
-        redirectUrl: `${window.location.origin}/checkout/success`,
-        // 앱: 카드사·간편결제 앱에서 인증을 마친 뒤 이 앱으로 돌아오기 위한 스킴
-        ...(isNative && { appScheme: `${NATIVE_APP_SCHEME}://` }),
       });
 
-      if (!payment || payment.code !== undefined) {
-        // 사용자가 창을 닫았거나 결제 실패 — 주문은 pending으로 유지, 재시도 가능
-        toast.error(payment?.message || '결제가 취소되었습니다.');
+      if (result.status === 'not-paid') {
+        // 주문은 결제 대기로 유지 — 이 화면에서 바로, 또는 주문 내역에서 다시 결제할 수 있다
+        toast.error(result.message);
         return;
       }
-
-      // 3) 서버 승인 확인 (금액·상태 검증)
-      const confirmRes = await fetch('/api/checkout/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentId: payment.paymentId }),
-      });
-      const confirmData = await confirmRes.json().catch(() => ({}));
-      if (!confirmRes.ok) {
-        toast.error(confirmData.error || '결제 확인에 실패했습니다. 고객센터로 문의해주세요.');
-        router.push(`/checkout/fail?message=${encodeURIComponent(confirmData.error || '결제 확인 실패')}`);
+      if (result.status === 'unconfirmed') {
+        router.push(`/checkout/fail?order=${encodeURIComponent(order.order_number)}&message=${encodeURIComponent(result.message)}`);
         return;
       }
 
@@ -366,10 +374,8 @@ export default function CheckoutPage() {
       }
       router.push(`/checkout/success?orderId=${order.order_number}&confirmed=1`);
     } catch (e) {
-      // 실제 원인(포트원 SDK 등)을 화면·콘솔에 노출해 진단 가능하게
       console.error('[checkout] payment error:', e);
-      const msg = e instanceof Error ? e.message : String(e);
-      toast.error(`결제 처리 중 오류: ${msg}`);
+      toast.error('결제 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
     } finally {
       setSubmitting(false);
     }
@@ -385,19 +391,60 @@ export default function CheckoutPage() {
     );
   }
 
-  const inputCls = 'w-full px-3 py-2.5 border border-hairline rounded-[var(--radius-sm)] text-sm bg-canvas focus:outline-none focus:border-ink';
+  // 16px 미만이면 iOS가 입력 시 화면을 확대하므로 text-base
+  const inputCls = 'w-full px-3 py-2.5 border border-hairline rounded-[var(--radius-sm)] text-base bg-canvas focus:outline-none focus:border-ink aria-[invalid=true]:border-error';
+  const labelCls = 'block text-xs font-medium text-body mb-1';
+  const invalid = (name: string) => (fieldError === name ? true : undefined);
+  const totalQuantity = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="flex items-center gap-3 mb-6">
-        <Link href={checkoutSource === 'buy-now' ? '/shop' : '/cart'} className="text-muted hover:text-ink transition-colors">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-28 lg:pb-8">
+      <div className="flex items-center gap-1 mb-4 sm:mb-6">
+        <button
+          type="button"
+          aria-label="이전 화면으로"
+          onClick={() => (window.history.length > 1 ? router.back() : router.push(checkoutSource === 'buy-now' ? '/shop' : '/cart'))}
+          className="w-11 h-11 -ml-3 flex items-center justify-center text-muted hover:text-ink transition-colors"
+        >
           <ArrowLeft className="w-5 h-5" />
-        </Link>
+        </button>
         <h1 className="text-xl font-bold text-ink">주문/결제</h1>
       </div>
 
-      <form onSubmit={handleSubmit} className="lg:grid lg:grid-cols-3 lg:gap-8">
+      <form id="checkout-form" onSubmit={handleSubmit} noValidate className="lg:grid lg:grid-cols-3 lg:gap-8">
         <div className="lg:col-span-2 space-y-6 mb-6 lg:mb-0">
+          {/* 주문 상품 — 결제 전에 무엇을 몇 개 사는지 확인 */}
+          <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
+            <h2 className="text-sm font-semibold mb-3">
+              주문 상품 <span className="font-normal text-muted">{items.length}종 · {totalQuantity.toLocaleString('ko-KR')}개</span>
+            </h2>
+            <ul className="divide-y divide-hairline">
+              {items.map((item) => (
+                <li key={item.product_id + (item.sku_id || '')} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <div className="w-12 h-12 flex-shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-surface-soft">
+                    {item.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/api/image-proxy?url=${encodeURIComponent(item.image)}`}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-ink line-clamp-1">{item.title}</p>
+                    <p className="text-xs text-muted">
+                      {item.sku_name ? `${item.sku_name} · ` : ''}{formatPrice(item.price_krw)} × {item.quantity.toLocaleString('ko-KR')}개
+                    </p>
+                  </div>
+                  <p className="text-sm font-medium text-ink whitespace-nowrap">{formatPrice(item.price_krw * item.quantity)}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
           {/* 배송지 */}
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold mb-4">
@@ -450,6 +497,8 @@ export default function CheckoutPage() {
                   <input
                     className={inputCls}
                     name="shipping_label"
+                    aria-label="배송지 이름"
+                    aria-invalid={invalid('shipping_label')}
                     autoComplete="off"
                     placeholder="배송지 이름 (예: 회사)"
                     value={manual.label}
@@ -460,6 +509,8 @@ export default function CheckoutPage() {
                 <input
                   className={inputCls}
                   name="shipping_name"
+                    aria-label="받는 분"
+                    aria-invalid={invalid('shipping_name')}
                   autoComplete="shipping name"
                   placeholder="받는 분"
                   value={manual.name}
@@ -468,6 +519,8 @@ export default function CheckoutPage() {
                 <input
                   className={inputCls}
                   name="shipping_phone"
+                    aria-label="연락처"
+                    aria-invalid={invalid('shipping_phone')}
                   type="tel"
                   inputMode="tel"
                   autoComplete="shipping tel"
@@ -479,6 +532,8 @@ export default function CheckoutPage() {
                   <input
                     className={`${inputCls} max-w-[150px] bg-surface-soft cursor-pointer`}
                     name="shipping_postal_code"
+                    aria-label="우편번호"
+                    aria-invalid={invalid('shipping_postal_code')}
                     autoComplete="shipping postal-code"
                     placeholder="우편번호"
                     value={manual.postal_code}
@@ -497,6 +552,8 @@ export default function CheckoutPage() {
                 <input
                   className={`${inputCls} sm:col-span-2 bg-surface-soft cursor-pointer`}
                   name="shipping_address"
+                    aria-label="주소"
+                    aria-invalid={invalid('shipping_address')}
                   autoComplete="shipping address-line1"
                   placeholder="주소 (주소 찾기로 입력)"
                   value={manual.address}
@@ -506,6 +563,8 @@ export default function CheckoutPage() {
                 <input
                   className={`${inputCls} sm:col-span-2`}
                   name="shipping_address_detail"
+                    aria-label="상세 주소"
+                    aria-invalid={invalid('shipping_address_detail')}
                   autoComplete="shipping address-line2"
                   placeholder="상세 주소 입력 (동/호수 등)"
                   value={manual.detail_address}
@@ -529,29 +588,67 @@ export default function CheckoutPage() {
             <h2 className="flex items-center gap-2 text-sm font-semibold mb-1">
               <Building2 className="w-4 h-4 text-primary" /> 사업자 정보 <span className="text-error">*</span>
             </h2>
-            <p className="text-xs text-muted mb-4">세금계산서 발행 및 수입 신고를 위해 정확히 입력해주세요. (B2B 전용)</p>
+            <p className="text-xs text-body mb-4">
+              소싱 주문은 사업자 회원 전용입니다. 세금계산서 발행과 수입 신고에 쓰이므로 사업자등록증과 동일하게 입력해주세요.
+            </p>
             <div className="grid sm:grid-cols-2 gap-3">
-              <input className={inputCls} placeholder="상호 (회사명)" value={business.company_name} onChange={(e) => setBiz('company_name', e.target.value)} />
-              <input className={inputCls} placeholder="사업자등록번호 (10자리)" value={business.registration_number} onChange={(e) => setBiz('registration_number', e.target.value)} />
-              <input className={inputCls} placeholder="대표자명" value={business.representative} onChange={(e) => setBiz('representative', e.target.value)} />
-              <div className="hidden sm:block" />
-              <input className={inputCls} placeholder="업태 (예: 도소매)" value={business.business_type} onChange={(e) => setBiz('business_type', e.target.value)} />
-              <input className={inputCls} placeholder="종목 (예: 전자상거래)" value={business.business_item} onChange={(e) => setBiz('business_item', e.target.value)} />
-              <div className="sm:col-span-2 flex gap-2">
+              <div>
+                <label htmlFor="biz_company_name" className={labelCls}>상호 (회사명)</label>
+                <input id="biz_company_name" name="biz_company_name" className={inputCls} autoComplete="organization" aria-invalid={invalid('biz_company_name')} value={business.company_name} onChange={(e) => setBiz('company_name', e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="biz_registration_number" className={labelCls}>사업자등록번호</label>
                 <input
+                  id="biz_registration_number"
+                  name="biz_registration_number"
                   className={inputCls}
-                  placeholder="사업장 주소 (주소 찾기 후 상세주소를 이어서 입력)"
-                  value={business.address}
-                  onChange={(e) => setBiz('address', e.target.value)}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="000-00-00000"
+                  aria-invalid={invalid('biz_registration_number')}
+                  value={business.registration_number}
+                  onChange={(e) => {
+                    // 숫자만 받아 000-00-00000 형태로 보여준다
+                    const d = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    setBiz('registration_number', [d.slice(0, 3), d.slice(3, 5), d.slice(5)].filter(Boolean).join('-'));
+                  }}
                 />
-                <button
-                  type="button"
-                  onClick={handleBizAddressSearch}
-                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-[var(--radius-sm)] border border-ink text-sm font-medium text-ink hover:bg-surface-soft transition-colors whitespace-nowrap"
-                >
-                  <Search className="w-4 h-4" />
-                  주소 찾기
-                </button>
+              </div>
+              <div>
+                <label htmlFor="biz_representative" className={labelCls}>대표자명</label>
+                <input id="biz_representative" name="biz_representative" className={inputCls} autoComplete="off" aria-invalid={invalid('biz_representative')} value={business.representative} onChange={(e) => setBiz('representative', e.target.value)} />
+              </div>
+              <div className="hidden sm:block" />
+              <div>
+                <label htmlFor="biz_business_type" className={labelCls}>업태</label>
+                <input id="biz_business_type" name="biz_business_type" className={inputCls} autoComplete="off" placeholder="예: 도소매" aria-invalid={invalid('biz_business_type')} value={business.business_type} onChange={(e) => setBiz('business_type', e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="biz_business_item" className={labelCls}>종목</label>
+                <input id="biz_business_item" name="biz_business_item" className={inputCls} autoComplete="off" placeholder="예: 전자상거래" aria-invalid={invalid('biz_business_item')} value={business.business_item} onChange={(e) => setBiz('business_item', e.target.value)} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="biz_address" className={labelCls}>사업장 주소</label>
+                <div className="flex gap-2">
+                  <input
+                    id="biz_address"
+                    name="biz_address"
+                    className={inputCls}
+                    autoComplete="off"
+                    placeholder="주소 찾기 후 상세주소를 이어서 입력"
+                    aria-invalid={invalid('biz_address')}
+                    value={business.address}
+                    onChange={(e) => setBiz('address', e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleBizAddressSearch}
+                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-[var(--radius-sm)] border border-ink text-sm font-medium text-ink hover:bg-surface-soft transition-colors whitespace-nowrap"
+                  >
+                    <Search className="w-4 h-4" />
+                    주소 찾기
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -560,7 +657,7 @@ export default function CheckoutPage() {
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
             <h2 className="text-sm font-semibold mb-3">약관 동의 <span className="text-error">*</span></h2>
 
-            <div className="bg-surface rounded-[var(--radius-sm)] p-3 mb-3 text-[11px] text-muted leading-relaxed max-h-28 overflow-y-auto">
+            <div className="bg-surface rounded-[var(--radius-sm)] p-3 mb-3 text-xs text-body leading-relaxed">
               <strong className="text-ink">쿠팡 로켓그로스 입고 안내</strong><br />
               소싱한 상품을 쿠팡 로켓그로스로 입고하실 경우 원산지 표시(예: Made in China), 상품/박스 바코드 부착,
               쿠팡 입고·포장·라벨 규정 준수가 필요합니다. 관련 준비 및 규정 위반에 따른 책임은 셀러(주문자)에게 있으며,
@@ -568,16 +665,16 @@ export default function CheckoutPage() {
             </div>
 
             <div className="space-y-2 text-sm">
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input type="checkbox" checked={agree.terms} onChange={(e) => setAgree((prev) => ({ ...prev, terms: e.target.checked }))} className="accent-[var(--color-primary)]" />
-                <span className="text-ink">[필수] <Link href="/terms" target="_blank" className="text-primary hover:underline">이용약관</Link>에 동의합니다</span>
+              <label className="flex items-center gap-2.5 cursor-pointer min-h-11">
+                <input type="checkbox" name="agree_terms" checked={agree.terms} onChange={(e) => setAgree((prev) => ({ ...prev, terms: e.target.checked }))} className="w-5 h-5 flex-shrink-0 accent-[var(--color-primary)]" />
+                <span className="text-ink">[필수] <Link href="/terms" target="_blank" className="text-primary-active underline">이용약관</Link>에 동의합니다</span>
               </label>
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input type="checkbox" checked={agree.privacy} onChange={(e) => setAgree((prev) => ({ ...prev, privacy: e.target.checked }))} className="accent-[var(--color-primary)]" />
-                <span className="text-ink">[필수] <Link href="/privacy" target="_blank" className="text-primary hover:underline">개인정보 처리방침</Link>에 동의합니다</span>
+              <label className="flex items-center gap-2.5 cursor-pointer min-h-11">
+                <input type="checkbox" name="agree_privacy" checked={agree.privacy} onChange={(e) => setAgree((prev) => ({ ...prev, privacy: e.target.checked }))} className="w-5 h-5 flex-shrink-0 accent-[var(--color-primary)]" />
+                <span className="text-ink">[필수] <Link href="/privacy" target="_blank" className="text-primary-active underline">개인정보 처리방침</Link>에 동의합니다</span>
               </label>
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input type="checkbox" checked={agree.coupang} onChange={(e) => setAgree((prev) => ({ ...prev, coupang: e.target.checked }))} className="accent-[var(--color-primary)]" />
+              <label className="flex items-center gap-2.5 cursor-pointer min-h-11">
+                <input type="checkbox" name="agree_coupang" checked={agree.coupang} onChange={(e) => setAgree((prev) => ({ ...prev, coupang: e.target.checked }))} className="w-5 h-5 flex-shrink-0 accent-[var(--color-primary)]" />
                 <span className="text-ink">[필수] 쿠팡 로켓그로스 입고 안내를 확인했습니다</span>
               </label>
             </div>
@@ -586,7 +683,7 @@ export default function CheckoutPage() {
 
         {/* 결제 요약 */}
         <div className="lg:col-span-1">
-          <div className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5 sticky top-4">
+          <div className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5 sticky top-20">
             <h2 className="text-sm font-semibold mb-4">결제 요약</h2>
             <div className="space-y-2.5 text-sm mb-4">
               <div className="flex justify-between">
@@ -603,10 +700,17 @@ export default function CheckoutPage() {
                   <span>+{formatPrice(remoteSurcharge)}</span>
                 </div>
               )}
-              <div className="border-t border-hairline pt-2.5 flex justify-between font-bold text-base">
-                <span>총 결제 금액</span>
-                <span className="text-primary">{formatPrice(total)}</span>
+              <div className="flex justify-between">
+                <span className="text-muted">국제운송 · 통관비</span>
+                <span className="text-body">별도 견적</span>
               </div>
+              <div className="border-t border-hairline pt-2.5 flex justify-between font-bold text-base">
+                <span>지금 결제할 금액</span>
+                <span className="text-primary-active">{formatPrice(total)}</span>
+              </div>
+              <p className="text-xs text-body leading-relaxed">
+                국제운송비와 통관비(관·부가세)는 이 금액에 포함되어 있지 않습니다. 상품 무게·부피가 확인되면 견적을 따로 안내드리고, 확인 후 추가 결제가 진행됩니다.
+              </p>
             </div>
 
             {/* 결제수단 선택 */}
@@ -638,15 +742,23 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            <Button type="submit" className="w-full" isLoading={submitting}>
+            <Button type="submit" className="w-full hidden lg:inline-flex" isLoading={submitting}>
               {formatPrice(total)} 결제하기
             </Button>
-            <p className="text-[11px] text-muted mt-3 leading-relaxed">
-              결제 완료 후 소싱이 진행됩니다. 해외 국제운송·통관비는 별도 안내됩니다.
-            </p>
           </div>
         </div>
       </form>
+
+      {/* 모바일: 긴 입력 폼 아래까지 내려가지 않아도 금액 확인·결제가 가능하도록 하단 고정 */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-canvas px-4 pt-3 pb-[calc(0.75rem+var(--safe-area-bottom))] flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] text-body leading-tight">지금 결제 · 국제운송비 별도</p>
+          <p className="text-lg font-bold text-ink leading-tight">{formatPrice(total)}</p>
+        </div>
+        <Button type="submit" form="checkout-form" size="lg" isLoading={submitting} className="flex-shrink-0">
+          결제하기
+        </Button>
+      </div>
     </div>
   );
 }

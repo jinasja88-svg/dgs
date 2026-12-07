@@ -5,6 +5,7 @@ import { initPushNotifications } from './native-push';
 /** 네이티브 앱 초기화 — providers.tsx에서 한 번만 호출 */
 export async function initNativeApp(): Promise<void> {
   if (!isNative) return;
+  document.documentElement.classList.add('native-app');
 
   const [{ App }, { StatusBar, Style }, { Network }, { Browser }] = await Promise.all([
     import('@capacitor/app'),

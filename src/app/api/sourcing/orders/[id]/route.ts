@@ -14,15 +14,17 @@ export async function GET(
     return NextResponse.json({ error: '로그인이 필요합니다.' }, { status: 401 });
   }
 
+  // 결제 실패 화면 등에서는 주문번호만 알고 있으므로 id(uuid)와 주문번호 둘 다 받는다
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
   const { data, error } = await supabase
     .from('sourcing_orders')
     .select('*')
-    .eq('id', id)
+    .eq(isUuid ? 'id' : 'order_number', id)
     .eq('user_id', user.id)
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 404 });
+    return NextResponse.json({ error: '주문을 찾을 수 없습니다.' }, { status: 404 });
   }
 
   return NextResponse.json(data);
@@ -30,10 +32,10 @@ export async function GET(
 
 // 일반 사용자가 변경 가능한 필드 (취소만 허용)
 const USER_ALLOWED_FIELDS = ['status'] as const;
-// 유효한 상태 전이 맵
+// 유효한 상태 전이 맵. 결제 완료 주문은 환불이 따라야 하므로 사용자가 직접 취소할 수 없다 (고객센터 처리).
 const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
   pending: ['cancelled'],
-  paid: ['cancelled'],
+  paid: [],
   purchasing: [],
   shipping: [],
   delivered: [],
@@ -52,7 +54,12 @@ export async function PATCH(
     return NextResponse.json({ error: '로그인이 필요합니다.' }, { status: 401 });
   }
 
-  const body = await request.json();
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: '잘못된 요청입니다.' }, { status: 400 });
+  }
 
   // 현재 주문 조회
   const { data: currentOrder } = await supabase
@@ -81,7 +88,9 @@ export async function PATCH(
     const allowed = VALID_STATUS_TRANSITIONS[currentOrder.status] || [];
     if (!allowed.includes(updateData.status as string)) {
       return NextResponse.json({
-        error: `현재 상태(${currentOrder.status})에서 ${updateData.status}로 변경할 수 없습니다.`,
+        error: currentOrder.status === 'paid'
+          ? '결제가 완료된 주문은 고객센터를 통해 취소·환불을 요청해주세요.'
+          : '현재 주문 상태에서는 변경할 수 없습니다.',
       }, { status: 400 });
     }
   }
@@ -97,7 +106,7 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: '주문을 변경하지 못했습니다. 잠시 후 다시 시도해주세요.' }, { status: 500 });
   }
 
   return NextResponse.json(data);

@@ -3,13 +3,15 @@
 import { useState, use, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Minus, Plus, ShoppingCart, ArrowLeft, Heart, ExternalLink, Star, MessageSquare, Factory, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, ArrowLeft, Heart, ExternalLink, AlertCircle, Star, MessageSquare, Factory, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import Skeleton from '@/components/ui/Skeleton';
 import { formatPrice, cn } from '@/lib/utils';
 import { addToCart, setBuyNowItem } from '@/lib/cart';
+import { DOMESTIC_SHIPPING_FEE } from '@/lib/shipping';
+import { getTierForQuantity, getUnitPrice } from '@/lib/sourcing/pricing';
 import { addRecentlyViewed } from '@/lib/recently-viewed';
 import { createClient } from '@/lib/supabase';
 import type { SourcingProduct } from '@/types';
@@ -79,7 +81,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
     };
   })();
 
-  const { data: product, isLoading, error } = useQuery<SourcingProduct>({
+  const { data: product, isLoading, isError, refetch, isFetching } = useQuery<SourcingProduct>({
     queryKey: ['sourcing-product', productId],
     queryFn: async () => {
       const r = await fetch(`/api/sourcing/product/${productId}`);
@@ -94,12 +96,23 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
   const displayProduct = product || fallbackProduct || null;
 
   const selectedSkuData = displayProduct?.skus?.find((s) => s.sku_id === selectedSku);
-  // price_krw is the displayed Ddalkkak unit price (margin baked in by mapper).
-  const currentPrice = selectedSkuData?.price_krw || displayProduct?.price_krw || 0;
-  const currentPriceCny = selectedSkuData?.price_cny || displayProduct?.price_cny || 0;
-  const currentPriceCnyMax = displayProduct?.price_cny_max;
-  const shippingFee = 3000;
+  // 단가는 서버 주문 검증과 같은 규칙(옵션가 또는 수량 구간가)으로 계산한다. 마진은 mapper가 이미 반영.
+  const unitPrice = displayProduct
+    ? getUnitPrice(displayProduct, selectedSkuData?.sku_id, quantity)
+    : { price_cny: 0, price_krw: 0 };
+  const currentPrice = unitPrice.price_krw;
+  const currentPriceCny = unitPrice.price_cny;
+  const currentPriceCnyMax = selectedSkuData ? undefined : displayProduct?.price_cny_max;
+  const skuPricesDiffer = new Set((displayProduct?.skus ?? []).map((s) => s.price_cny)).size > 1;
+  // 구간가가 실제 단가에 적용되는 상품에서만 현재 구간을 강조하고 장바구니에 구간표를 함께 담는다
+  const appliedTiers = !skuPricesDiffer ? displayProduct?.tier_prices : undefined;
+  const activeTier = getTierForQuantity(appliedTiers, quantity);
+  const minOrder = displayProduct?.min_order || 1;
+  const shippingFee = DOMESTIC_SHIPPING_FEE;
   const totalPrice = currentPrice * quantity + shippingFee;
+  // 옵션·가격은 상세 응답이 와야 확정된다. 검색 결과만으로 그린 화면에서는 주문을 막는다.
+  const canPurchase = !!product && !isLoading;
+  const optionsRef = useRef<HTMLDivElement>(null);
   const monthlySales = formatNumber(displayProduct?.sales_monthly);
   const saleCount = formatNumber(displayProduct?.sale_count);
   const salesLabel = monthlySales ? '월 판매량' : '판매 수량';
@@ -158,12 +171,14 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
     if (!displayProduct) return;
 
     if (isLoggedIn) {
+      try {
       if (isWishlisted) {
-        await fetch(`/api/sourcing/wishlist?product_id=${productId}`, { method: 'DELETE' });
+        const res = await fetch(`/api/sourcing/wishlist?product_id=${productId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error();
         setIsWishlisted(false);
         toast.success('찜목록에서 제거했습니다');
       } else {
-        await fetch('/api/sourcing/wishlist', {
+        const res = await fetch('/api/sourcing/wishlist', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -176,8 +191,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
             seller_name: displayProduct.seller?.name,
           }),
         });
+        if (!res.ok) throw new Error();
         setIsWishlisted(true);
         toast.success('찜목록에 추가했습니다');
+      }
+      } catch {
+        toast.error('찜 목록을 변경하지 못했습니다. 잠시 후 다시 시도해주세요.');
       }
     } else {
       try {
@@ -206,11 +225,26 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
     }
   };
 
-  const handleAddToCart = () => {
+  /** 주문 가능한 상태인지 확인하고, 아니면 이유를 알리며 옵션 영역으로 이동한다 */
+  const ensureReadyToPurchase = (): boolean => {
+    if (!canPurchase) {
+      toast.error(isError ? '상품 상세 정보를 불러오지 못했습니다. 다시 시도해주세요.' : '상품 정보를 불러오는 중입니다.');
+      return false;
+    }
     if (displayProduct?.skus?.length && !selectedSku) {
       toast.error('옵션을 선택해주세요.');
-      return;
+      optionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return false;
     }
+    if (quantity < minOrder) {
+      toast.error(`최소 주문 수량은 ${minOrder}개입니다.`);
+      return false;
+    }
+    return true;
+  };
+
+  const handleAddToCart = () => {
+    if (!ensureReadyToPurchase()) return;
     addToCart({
       product_id: displayProduct!.product_id,
       title: displayProduct!.title,
@@ -220,7 +254,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
       quantity,
       price_cny: currentPriceCny,
       price_krw: currentPrice,
-      min_order: displayProduct!.min_order || 1,
+      min_order: minOrder,
+      tier_prices: appliedTiers,
     });
     toast.success('장바구니에 담았습니다!');
     setAddedToCart(true);
@@ -228,10 +263,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
   };
 
   const handleOrder = () => {
-    if (displayProduct?.skus?.length && !selectedSku) {
-      toast.error('옵션을 선택해주세요.');
-      return;
-    }
+    if (!ensureReadyToPurchase()) return;
 
     setIsOrdering(true);
     setBuyNowItem({
@@ -243,7 +275,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
       quantity,
       price_cny: currentPriceCny,
       price_krw: currentPrice,
-      min_order: displayProduct!.min_order || 1,
+      min_order: minOrder,
+      tier_prices: appliedTiers,
     });
     router.push('/checkout?mode=buy-now');
   };
@@ -283,10 +316,28 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
   }
 
   return (
-    <div className="p-6 lg:p-8">
-      <Link href="/shop" className="inline-flex items-center gap-1 text-sm text-text-tertiary hover:text-primary mb-6 transition-colors">
+    <div className="p-4 sm:p-6 lg:p-8">
+      {/* 검색어·필터·스크롤 위치를 잃지 않도록 이전 화면으로 돌아간다 (직접 진입이면 목록으로) */}
+      <button
+        type="button"
+        onClick={() => (window.history.length > 1 ? router.back() : router.push('/shop'))}
+        className="inline-flex items-center gap-1 text-sm text-text-tertiary hover:text-primary mb-4 sm:mb-6 py-2 transition-colors"
+      >
         <ArrowLeft className="w-4 h-4" /> 검색 결과로
-      </Link>
+      </button>
+
+      {isError && (
+        <div role="alert" className="mb-4 flex items-start gap-3 rounded-[var(--radius-md)] border border-border bg-surface p-4 text-sm">
+          <AlertCircle className="w-5 h-5 flex-shrink-0 text-danger mt-0.5" />
+          <div className="flex-1">
+            <p className="font-medium text-text-primary">옵션·재고 등 상세 정보를 불러오지 못했습니다.</p>
+            <p className="text-text-tertiary mt-0.5">상세 정보가 확인되어야 주문할 수 있습니다.</p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => refetch()} isLoading={isFetching}>
+            다시 시도
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Image Gallery — min-w-0: 썸네일 가로 스크롤 줄이 그리드 칸을 화면 밖으로 밀어내지 않게 */}
@@ -309,11 +360,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
                 <button
                   key={i}
                   onClick={() => setSelectedImageIndex(i)}
+                  aria-label={`상품 이미지 ${i + 1} 보기`}
+                  aria-pressed={selectedImageIndex === i}
                   className={`w-16 h-16 flex-shrink-0 rounded-[var(--radius-sm)] overflow-hidden border-2 transition-colors ${
                     selectedImageIndex === i ? 'border-primary' : 'border-transparent'
                   }`}
                 >
-                  <img src={proxyImg(img)} alt="" className="w-full h-full object-cover" />
+                  <img src={proxyImg(img)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>
@@ -322,7 +375,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
 
         {/* Info */}
         <div>
-          <div className="bg-white rounded-[var(--radius-lg)] border border-border-light p-6">
+          <div className="bg-white rounded-[var(--radius-lg)] border border-border-light p-4 sm:p-6">
             <h1 className="text-xl font-bold text-text-primary mb-1">{displayProduct!.title}</h1>
             {/* 번역된 상품명 아래에는 원문을 기본으로 숨기고, 1688 검색·대조용으로만 펼쳐 보게 한다 */}
             {displayProduct!.title_zh && /[\u4e00-\u9fff]/.test(displayProduct!.title_zh) ? (
@@ -394,38 +447,74 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
               </div>
             )}
 
-            {displayProduct!.tier_prices && displayProduct!.tier_prices.length > 0 && (
+            {/* 구간이 하나뿐이면 기본가와 같으므로 표를 보여주지 않는다 */}
+            {displayProduct!.tier_prices && displayProduct!.tier_prices.length > 1 && (
               <div className="mb-6">
-                <label className="text-sm font-medium text-text-primary mb-2 block">구간 단가</label>
+                <p className="text-sm font-medium text-text-primary mb-2">
+                  구간 단가
+                  <span className="ml-2 text-xs font-normal text-text-tertiary">
+                    {appliedTiers ? '수량에 따라 단가가 자동 적용됩니다' : '옵션별 가격이 달라 참고용입니다'}
+                  </span>
+                </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {displayProduct!.tier_prices.slice(0, 6).map((tier) => (
-                    <div key={`${tier.begin_num}-${tier.price_cny}`} className="rounded-[var(--radius-sm)] border border-border-light p-2">
-                      <p className="text-xs text-text-tertiary">{tier.begin_num}개 이상</p>
-                      <p className="text-sm font-semibold text-ink">{formatPrice(tier.price_krw)}</p>
-                      <p className="text-xs text-text-tertiary">¥{formatCny(tier.price_cny)}</p>
-                    </div>
-                  ))}
+                  {displayProduct!.tier_prices.slice(0, 6).map((tier) => {
+                    const isActive = !!activeTier && activeTier === tier;
+                    const body = (
+                      <>
+                        <p className="text-xs text-text-tertiary">{(tier.begin_num || 1).toLocaleString('ko-KR')}개 이상{isActive && ' · 적용 중'}</p>
+                        <p className={cn('text-sm font-semibold', isActive ? 'text-primary-active' : 'text-ink')}>{formatPrice(tier.price_krw)}</p>
+                        <p className="text-xs text-text-tertiary">¥{formatCny(tier.price_cny)}</p>
+                      </>
+                    );
+                    const tierClass = cn(
+                      'rounded-[var(--radius-sm)] border p-2 text-left',
+                      isActive ? 'border-primary bg-primary-5' : 'border-border-light'
+                    );
+                    // 구간가가 적용되는 상품이면 눌러서 그 수량으로 바로 맞출 수 있다
+                    return appliedTiers ? (
+                      <button
+                        key={`${tier.begin_num}-${tier.price_cny}`}
+                        type="button"
+                        onClick={() => setQuantity(Math.max(tier.begin_num || 1, minOrder))}
+                        className={cn(tierClass, 'hover:border-primary transition-colors')}
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div key={`${tier.begin_num}-${tier.price_cny}`} className={tierClass}>{body}</div>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {/* SKU Selection */}
             {displayProduct!.skus?.length > 0 && (
-              <div className="mb-6">
-                <label className="text-sm font-medium text-text-primary mb-2 block">옵션 선택</label>
-                <div className="flex flex-wrap gap-2">
+              <div className="mb-6 scroll-mt-32" ref={optionsRef}>
+                <p className="text-sm font-medium text-text-primary mb-2">
+                  옵션 선택
+                  <span className="ml-2 text-xs font-normal text-text-tertiary">{displayProduct!.skus.length}개</span>
+                </p>
+                {/* 옵션이 많은 상품은 화면을 다 차지하지 않도록 영역 안에서 스크롤 */}
+                <div role="radiogroup" aria-label="옵션 선택" className="flex flex-wrap gap-2 max-h-72 overflow-y-auto pr-1">
                   {displayProduct!.skus?.map((sku) => (
                     <button
                       key={sku.sku_id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selectedSku === sku.sku_id}
                       onClick={() => setSelectedSku(sku.sku_id)}
                       className={cn(
-                        'px-4 py-2 border rounded-[var(--radius-md)] text-sm transition-colors',
+                        'min-h-11 px-4 py-2 border rounded-[var(--radius-md)] text-sm text-left transition-colors',
                         selectedSku === sku.sku_id
-                          ? 'border-primary bg-primary-5 text-primary font-medium'
+                          ? 'border-primary bg-primary-5 text-primary-active font-medium'
                           : 'border-border text-text-secondary hover:border-primary'
                       )}
                     >
                       {sku.name}
+                      {skuPricesDiffer && (
+                        <span className="block text-xs text-text-tertiary font-normal">{formatPrice(sku.price_krw)}</span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -434,24 +523,41 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
 
             {/* Quantity */}
             <div className="mb-6">
-              <label className="text-sm font-medium text-text-primary mb-2 block">수량</label>
-              <div className="flex items-center gap-3">
+              <label htmlFor="order-quantity" className="text-sm font-medium text-text-primary mb-2 block">수량</label>
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={() => { const minOrder = displayProduct!.min_order || 1; if (quantity > minOrder) setQuantity(quantity - 1); }}
-                  disabled={quantity <= (displayProduct!.min_order || 1)}
-                  className="w-9 h-9 flex items-center justify-center border border-border rounded-[var(--radius-sm)] hover:bg-surface"
+                  type="button"
+                  aria-label="수량 줄이기"
+                  onClick={() => setQuantity(Math.max(minOrder, quantity - 1))}
+                  disabled={quantity <= minOrder}
+                  className="w-11 h-11 flex items-center justify-center border border-border rounded-[var(--radius-sm)] hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
-                <span className="w-12 text-center font-medium">{quantity}</span>
+                {/* 대량 주문은 직접 입력. 입력 중에는 빈 값·최소 미만도 허용하고 포커스를 떠날 때 보정한다 */}
+                <input
+                  id="order-quantity"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={quantity || ''}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 7);
+                    setQuantity(digits ? parseInt(digits, 10) : 0);
+                  }}
+                  onBlur={() => setQuantity((q) => Math.max(minOrder, q || minOrder))}
+                  className="w-24 h-11 text-center text-base font-medium border border-border rounded-[var(--radius-sm)] focus:outline-none focus:border-primary"
+                />
                 <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="w-9 h-9 flex items-center justify-center border border-border rounded-[var(--radius-sm)] hover:bg-surface"
+                  type="button"
+                  aria-label="수량 늘리기"
+                  onClick={() => setQuantity(Math.max(minOrder, quantity + 1))}
+                  className="w-11 h-11 flex items-center justify-center border border-border rounded-[var(--radius-sm)] hover:bg-surface"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
-                {displayProduct!.min_order && displayProduct!.min_order > 1 && (
-                  <span className="text-xs text-text-tertiary">최소 주문: {displayProduct!.min_order}개</span>
+                {minOrder > 1 && (
+                  <span className="text-xs text-text-tertiary">최소 주문 {minOrder.toLocaleString('ko-KR')}개</span>
                 )}
               </div>
             </div>
@@ -466,16 +572,25 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
                 <span className="text-muted">국내 배송비</span>
                 <span>{formatPrice(shippingFee)}</span>
               </div>
-              <div className="border-t border-hairline pt-2 flex justify-between font-bold text-base">
-                <span>총 결제 금액</span>
-                <span className="text-primary">{formatPrice(totalPrice)}</span>
+              <div className="flex justify-between">
+                <span className="text-muted">국제운송 · 통관비</span>
+                <span className="text-text-secondary">별도 견적</span>
               </div>
+              <div className="border-t border-hairline pt-2 flex justify-between font-bold text-base">
+                <span>지금 결제할 금액</span>
+                <span className="text-primary-active">{formatPrice(totalPrice)}</span>
+              </div>
+              <p className="text-xs text-text-secondary leading-relaxed">
+                국제운송비와 통관비(관·부가세)는 상품 무게·부피가 확인된 뒤 견적을 따로 안내드리며, 이 금액에는 포함되어 있지 않습니다.
+                소싱 주문은 사업자 회원 전용입니다(주문 시 사업자 정보 입력).
+              </p>
             </div>
 
             <div className="flex gap-2 mb-3">
               <Button
                 variant="secondary"
                 onClick={handleAddToCart}
+                disabled={!canPurchase}
                 size="lg"
                 className="flex-1"
               >
@@ -483,7 +598,10 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
                 {addedToCart ? '담겼습니다!' : '장바구니'}
               </Button>
               <button
+                type="button"
                 onClick={toggleWishlist}
+                aria-label={isWishlisted ? '찜 해제' : '찜하기'}
+                aria-pressed={isWishlisted}
                 className={cn(
                   'w-12 h-12 flex items-center justify-center border rounded-[var(--radius-md)] transition-colors flex-shrink-0',
                   isWishlisted
@@ -497,10 +615,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
             <Button
               onClick={handleOrder}
               isLoading={isOrdering}
+              disabled={!canPurchase}
               size="lg"
               className="w-full"
             >
-              소싱 주문하기
+              {isLoading ? '옵션 불러오는 중…' : '소싱 주문하기'}
             </Button>
           </div>
         </div>
@@ -517,16 +636,16 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
       <DetailSection productId={productId} />
       {/* 모바일 하단 고정 구매 바 — 스크롤 위치와 무관하게 담기/주문 가능 */}
       <MobileActionBarSpacer />
-      <div className="md:hidden fixed inset-x-0 bottom-[calc(var(--mobile-bottom-nav-height)+var(--safe-area-bottom))] z-30 h-16 bg-white border-t border-border px-3 flex items-center gap-2">
+      <div className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white border-t border-border px-3 pt-2 pb-[calc(0.5rem+var(--safe-area-bottom))] min-h-16 flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-text-tertiary leading-tight">총 결제 금액</p>
-          <p className="text-base font-bold text-primary leading-tight truncate">{formatPrice(totalPrice)}</p>
+          <p className="text-[11px] text-text-secondary leading-tight">지금 결제 · 국제운송비 별도</p>
+          <p className="text-base font-bold text-primary-active leading-tight truncate">{formatPrice(totalPrice)}</p>
         </div>
-        <Button variant="secondary" onClick={handleAddToCart} aria-label="장바구니 담기" className="flex-shrink-0 px-3">
+        <Button variant="secondary" onClick={handleAddToCart} disabled={!canPurchase} aria-label="장바구니 담기" className="flex-shrink-0 px-3">
           <ShoppingCart className="w-5 h-5" />
         </Button>
-        <Button onClick={handleOrder} isLoading={isOrdering} className="flex-shrink-0">
-          소싱 주문하기
+        <Button onClick={handleOrder} isLoading={isOrdering} disabled={!canPurchase} className="flex-shrink-0">
+          {isLoading ? '불러오는 중…' : '소싱 주문하기'}
         </Button>
       </div>
     </div>
@@ -864,7 +983,7 @@ function DetailSection({ productId }: { productId: string }) {
           </div>
         ) : data?.html ? (
           <div
-            className="p-4 [&_img]:max-w-full [&_img]:h-auto [&_img]:block [&_img]:mx-auto"
+            className="p-4 overflow-x-auto [&_img]:max-w-full [&_img]:h-auto [&_img]:block [&_img]:mx-auto [&_table]:max-w-none"
             dangerouslySetInnerHTML={{ __html: data.html }}
           />
         ) : (
@@ -893,5 +1012,5 @@ function MobileActionBarSpacer() {
       root.style.removeProperty('--mobile-action-bar-height');
     };
   }, []);
-  return <div className="md:hidden h-16" aria-hidden="true" />;
+  return <div className="md:hidden h-[calc(4rem+var(--safe-area-bottom))]" aria-hidden="true" />;
 }

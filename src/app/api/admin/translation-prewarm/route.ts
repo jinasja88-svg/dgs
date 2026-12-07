@@ -28,7 +28,7 @@ export const maxDuration = 60;
 interface PrewarmOptions {
   days: number;          // search_history 조회 기간(일)
   topKeywords: number;   // 인기 검색어 상위 N개
-  perPage: number;       // 페이지 크기(shop 기본값 10에 맞춤)
+  perPage: number;       // 페이지 크기(shop 기본값 20에 맞춤)
   sort: SortOption;      // 정렬(shop 기본값 'rating'에 맞춤)
   concurrency: number;   // 동시 처리 수
   includeDefault: boolean;
@@ -38,7 +38,7 @@ interface PrewarmOptions {
 const DEFAULTS: PrewarmOptions = {
   days: 30,
   topKeywords: 30,
-  perPage: 10,
+  perPage: 20,
   sort: 'rating',
   concurrency: 4,
   includeDefault: true,

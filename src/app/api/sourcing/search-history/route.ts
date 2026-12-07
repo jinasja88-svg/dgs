@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: '잘못된 요청입니다' }, { status: 400 });
   }
 
-  if (!body.keyword?.trim()) {
+  if (typeof body.keyword !== 'string' || !body.keyword.trim() || body.keyword.length > 100) {
     return NextResponse.json({ error: 'keyword는 필수입니다' }, { status: 400 });
   }
 

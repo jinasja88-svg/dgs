@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { getPortonePayment, portoneMethodLabel } from '@/lib/portone';
+import { getPortonePayment, isAcceptedPortoneChannel, portoneMethodLabel } from '@/lib/portone';
 
 /**
  * 포트원 V2 결제 승인 확인.
@@ -56,6 +56,14 @@ export async function POST(request: NextRequest) {
   if (payment.status !== 'PAID') {
     return NextResponse.json(
       { error: `결제가 완료되지 않았습니다. (상태: ${payment.status})` },
+      { status: 400 }
+    );
+  }
+
+  if (!isAcceptedPortoneChannel(payment)) {
+    console.error(`[checkout/confirm] test-channel payment rejected: order=${order.order_number}`);
+    return NextResponse.json(
+      { error: '테스트 결제는 주문으로 확정되지 않습니다. 고객센터로 문의해주세요.' },
       { status: 400 }
     );
   }

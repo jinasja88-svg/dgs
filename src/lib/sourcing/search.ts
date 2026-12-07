@@ -9,7 +9,7 @@ import { getTmapiClient, CACHE_TTL, mapSearchItemToSourcingProduct } from '@/lib
 import { getExchangeRate } from '@/lib/exchange-rate';
 import { logApiCall } from '@/lib/api-logger';
 import { translateProducts } from '@/lib/translation';
-import { getCached, setCached } from '@/lib/persistent-cache';
+import { getCached, setCached, dedupe } from '@/lib/persistent-cache';
 import type { SourcingProduct } from '@/types';
 import type { SortOption } from './filters';
 
@@ -97,16 +97,33 @@ export interface KeywordSearchResponse {
   total_pages: number;
 }
 
+const SORT_OPTIONS: SortOption[] = ['recommend', 'sales', 'price_up', 'price_down', 'rating', 'repurchase'];
+
+export function parseSortOption(value: string | null | undefined): SortOption {
+  return SORT_OPTIONS.includes(value as SortOption) ? (value as SortOption) : 'recommend';
+}
+
+export interface KeywordSearchHooks {
+  /** 캐시에 없어 유료 TMAPI 호출이 필요할 때 호출 직전에 실행된다 (호출 제한 등). 던지면 검색이 중단된다. */
+  beforeUpstream?: () => void | Promise<void>;
+}
+
 /**
- * 키워드/카테고리 검색을 실행한다(캐시 확인 → TMAPI → 번역 → 후처리 정렬 → 캐시 저장).
+ * 키워드/카테고리 검색을 실행한다(캐시 확인 → TMAPI → 번역 → 캐시 저장 → 후처리 정렬).
  * 라이브 검색 라우트와 프리웜 작업이 동일하게 호출한다.
+ *
+ * 캐시는 TMAPI에 실제로 보내는 값(키워드·페이지·정렬)으로만 구분한다. 추천/평점/재구매율 정렬은
+ * TMAPI에 같은 요청을 보내므로 한 번 받은 결과를 공유하고, 화면용 재정렬만 매번 적용한다.
  */
-export async function runKeywordSearch(params: KeywordSearchParams): Promise<KeywordSearchResponse> {
-  const keyword = params.keyword?.trim() || '';
+export async function runKeywordSearch(
+  params: KeywordSearchParams,
+  hooks: KeywordSearchHooks = {}
+): Promise<KeywordSearchResponse> {
+  const keyword = (params.keyword?.trim() || '').slice(0, 100);
   const category = params.category || '';
-  const page = params.page ?? 1;
-  const perPage = Math.min(params.perPage ?? 10, 20);
-  const sort: SortOption = params.sort ?? 'recommend';
+  const page = Math.min(Math.max(Math.floor(params.page ?? 1) || 1, 1), 100);
+  const perPage = Math.min(Math.max(Math.floor(params.perPage ?? 20) || 20, 1), 20);
+  const sort: SortOption = parseSortOption(params.sort);
 
   // 검색 키워드 조합 (한국어 그대로 TMAPI에 전달)
   let searchKeyword = keyword;
@@ -120,49 +137,53 @@ export async function runKeywordSearch(params: KeywordSearchParams): Promise<Key
     searchKeyword = '热销产品';
   }
 
-  // 캐시 확인
   const tmapiSort = (isDefaultSearch && sort === 'recommend') ? 'sales' : getTmapiSort(sort);
-  const cacheKey = `tmapi:search:${searchKeyword}:${page}:${perPage}:${sort}:${tmapiSort}`;
-  const cached = await getCached<KeywordSearchResponse>(cacheKey);
-  if (cached) {
-    return cached;
-  }
+  const cacheKey = `tmapi:search:v2:${searchKeyword}:${page}:${perPage}:${tmapiSort}`;
 
-  const client = getTmapiClient();
-
-  // 환율 조회 + TMAPI 검색 병렬 실행
-  const [exchangeRate, result] = await Promise.all([
-    getExchangeRate(),
-    logApiCall('search', () =>
-      client.searchByKeyword({ keyword: searchKeyword, page, page_size: perPage, sort: tmapiSort })
-    ),
-  ]);
-
-  let products = result.items.map((item) =>
-    mapSearchItemToSourcingProduct(item, exchangeRate)
-  );
-
-  // 타이틀 번역 (SKU 제외)
-  products = await translateProducts(products, { skipSkus: true });
-
-  // 후처리 정렬 적용
-  applyPostSort(products, sort);
-
-  if (category) {
-    for (const p of products) {
-      p.category = category;
-    }
-  }
-
-  const responseBody: KeywordSearchResponse = {
-    data: products,
-    total: result.total_count || products.length,
-    page,
-    per_page: perPage,
-    total_pages: Math.ceil((result.total_count || products.length) / perPage),
+  const finalize = (body: KeywordSearchResponse): KeywordSearchResponse => {
+    const products = body.data.map((p) => (category ? { ...p, category } : { ...p }));
+    applyPostSort(products, sort);
+    return { ...body, data: products };
   };
 
-  await setCached(cacheKey, responseBody, CACHE_TTL.SEARCH);
+  const cached = await getCached<KeywordSearchResponse>(cacheKey);
+  if (cached) return finalize(cached);
 
-  return responseBody;
+  try {
+    const fresh = await dedupe(cacheKey, async () => {
+      await hooks.beforeUpstream?.();
+      const client = getTmapiClient();
+
+      // 환율 조회 + TMAPI 검색 병렬 실행
+      const [exchangeRate, result] = await Promise.all([
+        getExchangeRate(),
+        logApiCall('search', () =>
+          client.searchByKeyword({ keyword: searchKeyword, page, page_size: perPage, sort: tmapiSort })
+        ),
+      ]);
+
+      // 타이틀 번역 (SKU 제외)
+      const products = await translateProducts(
+        result.items.map((item) => mapSearchItemToSourcingProduct(item, exchangeRate)),
+        { skipSkus: true }
+      );
+
+      const total = result.total_count || products.length;
+      const responseBody: KeywordSearchResponse = {
+        data: products,
+        total,
+        page,
+        per_page: perPage,
+        total_pages: Math.ceil(total / perPage),
+      };
+      await setCached(cacheKey, responseBody, CACHE_TTL.SEARCH);
+      return responseBody;
+    });
+    return finalize(fresh);
+  } catch (err) {
+    // TMAPI 장애·한도 초과 시 만료된 캐시라도 있으면 그것을 보여준다
+    const stale = await getCached<KeywordSearchResponse>(cacheKey, { allowStale: true });
+    if (stale) return finalize(stale);
+    throw err;
+  }
 }

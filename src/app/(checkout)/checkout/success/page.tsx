@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle2, Loader2 } from 'lucide-react';
-import { clearCart } from '@/lib/cart';
+import { clearBuyNow, clearCart } from '@/lib/cart';
 
 function SuccessContent() {
   const router = useRouter();
@@ -17,10 +17,12 @@ function SuccessContent() {
   const paymentId = searchParams.get('paymentId');
   const errorCode = searchParams.get('code');
   const errorMessage = searchParams.get('message');
+  // 결제가 시작된 곳 (cart | buy-now | resume) — 그에 맞는 것만 비운다
+  const source = searchParams.get('source');
+  // 결제 정보 없이 이 주소만 열면 '결제 완료'를 보여주지 않는다
+  const hasPaymentContext = !!paymentId || !!errorCode || (confirmed && !!orderId);
 
-  const [state, setState] = useState<'confirming' | 'done'>(
-    confirmed || (!paymentId && !errorCode) ? 'done' : 'confirming'
-  );
+  const [state, setState] = useState<'confirming' | 'done'>(confirmed && orderId ? 'done' : 'confirming');
   const [orderNumber, setOrderNumber] = useState<string | null>(orderId);
   const ranRef = useRef(false);
 
@@ -28,9 +30,17 @@ function SuccessContent() {
     if (ranRef.current) return;
     ranRef.current = true;
 
-    // 리다이렉트 결제 실패 → fail 페이지로
+    if (!hasPaymentContext) {
+      router.replace('/sourcing-orders');
+      return;
+    }
+
+    const failUrl = (message: string) =>
+      `/checkout/fail?${paymentId ? `order=${encodeURIComponent(paymentId)}&` : ''}message=${encodeURIComponent(message)}`;
+
+    // 리다이렉트 결제 실패·취소 → fail 페이지로 (PG 원문 메시지 대신 안내 문구)
     if (errorCode) {
-      router.replace(`/checkout/fail?message=${encodeURIComponent(errorMessage || '결제가 취소되었습니다.')}`);
+      router.replace(failUrl(errorMessage && /취소|cancel/i.test(errorMessage) ? '결제를 취소하셨습니다.' : '결제가 완료되지 않았습니다.'));
       return;
     }
 
@@ -44,20 +54,21 @@ function SuccessContent() {
         .then(async (res) => {
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
-            router.replace(`/checkout/fail?message=${encodeURIComponent(data.error || '결제 확인에 실패했습니다.')}`);
+            router.replace(failUrl(data.error || '결제 확인에 실패했습니다.'));
             return;
           }
-          clearCart();
+          if (source === 'buy-now') clearBuyNow();
+          else if (source !== 'resume') clearCart();
           setOrderNumber(data.orderNumber || paymentId);
           setState('done');
         })
         .catch(() => {
-          router.replace(`/checkout/fail?message=${encodeURIComponent('결제 확인 중 네트워크 오류가 발생했습니다.')}`);
+          router.replace(failUrl('결제 확인 중 네트워크 오류가 발생했습니다. 주문 내역에서 결제 상태를 확인해주세요.'));
         });
     }
-  }, [paymentId, confirmed, errorCode, errorMessage, router]);
+  }, [paymentId, confirmed, errorCode, errorMessage, router, source, hasPaymentContext]);
 
-  if (state === 'confirming') {
+  if (state === 'confirming' || !hasPaymentContext) {
     return (
       <div className="max-w-lg mx-auto px-4 py-20 text-center">
         <Loader2 className="w-12 h-12 text-primary mx-auto mb-6 animate-spin" />
@@ -72,7 +83,12 @@ function SuccessContent() {
       <CheckCircle2 className="w-16 h-16 text-success mx-auto mb-6" />
       <h1 className="text-2xl font-bold text-ink mb-2">결제 완료!</h1>
       <p className="text-muted mb-2">주문이 성공적으로 처리되었습니다.</p>
-      {orderNumber && <p className="text-sm text-muted-soft mb-8">주문번호: {orderNumber}</p>}
+      {orderNumber && <p className="text-sm text-muted mb-6">주문번호: {orderNumber}</p>}
+      <ol className="text-left text-sm text-body bg-surface rounded-[var(--radius-md)] p-4 mb-8 space-y-2">
+        <li><span className="font-semibold text-ink">1. 1688 구매 진행</span> — 담당자가 판매자에게 주문하고 재고를 확인합니다.</li>
+        <li><span className="font-semibold text-ink">2. 국제운송·통관비 견적</span> — 상품 무게·부피가 확인되면 따로 안내드리며, 확인 후 추가 결제가 진행됩니다.</li>
+        <li><span className="font-semibold text-ink">3. 배송</span> — 통관 후 국내 배송이 시작되면 운송장 번호를 주문 내역에서 볼 수 있습니다.</li>
+      </ol>
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         <Link
           href="/sourcing-orders"

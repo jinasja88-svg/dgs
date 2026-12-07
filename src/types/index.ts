@@ -266,6 +266,8 @@ export interface SourcingCartItem {
   price_cny: number;
   price_krw: number;
   min_order?: number;
+  /** 수량 구간가가 단가에 적용되는 상품일 때만 담는다 — 장바구니에서 수량을 바꾸면 단가를 다시 계산 */
+  tier_prices?: Array<{ begin_num: number; price_cny: number; price_krw: number }>;
 }
 
 export interface SourcingReview {

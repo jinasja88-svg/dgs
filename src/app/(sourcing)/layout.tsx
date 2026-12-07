@@ -26,8 +26,9 @@ export default function SourcingLayout({
             <div
               className={cn(
                 'px-4 sm:px-6 lg:px-8',
+                // 상품 상세: 모바일은 화면을 넓게 쓰도록 검색바를 숨기고(헤더·구매 바만 고정), 데스크톱에서만 상단에 붙인다
                 isProductDetail
-                  ? 'sticky top-[calc(64px+var(--safe-area-top))] z-30 border-b border-border-light bg-surface/95 py-3 backdrop-blur'
+                  ? 'hidden md:block sticky top-16 z-30 border-b border-border-light bg-surface/95 py-3 backdrop-blur'
                   : 'pt-4'
               )}
             >

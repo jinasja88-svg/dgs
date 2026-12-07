@@ -3,13 +3,18 @@ import { CACHE_TTL, mapItemDetailToSourcingProduct, getCachedItemDetail } from '
 import { getExchangeRate } from '@/lib/exchange-rate';
 import { getCached, setCached } from '@/lib/persistent-cache';
 import { translateProducts } from '@/lib/translation';
+import { checkSourcingRateLimit, RateLimitError } from '@/lib/rate-limit';
+import { isValidProductId } from '@/lib/sourcing/product-id';
 import type { SourcingProduct } from '@/types';
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  if (!isValidProductId(id)) {
+    return NextResponse.json({ error: '상품을 찾을 수 없습니다' }, { status: 404 });
+  }
 
   const cacheKey = `tmapi:product:${id}`;
   const cached = await getCached<SourcingProduct>(cacheKey);
@@ -18,6 +23,7 @@ export async function GET(
   }
 
   try {
+    checkSourcingRateLimit(request);
     // 환율 + TMAPI 상세(한국어) 병렬 실행. detail-raw 캐시는 product-desc와 공유됨.
     const [exchangeRate, detail] = await Promise.all([
       getExchangeRate(),
@@ -31,8 +37,13 @@ export async function GET(
 
     return NextResponse.json(product);
   } catch (err) {
+    // TMAPI 장애·한도 초과 시 만료된 캐시라도 있으면 그것을 보여준다
+    const stale = await getCached<SourcingProduct>(cacheKey, { allowStale: true });
+    if (stale) return NextResponse.json(stale);
+    if (err instanceof RateLimitError) {
+      return NextResponse.json({ error: err.message }, { status: 429 });
+    }
     console.error('Product detail error:', err);
-    const message = err instanceof Error ? err.message : '상품을 찾을 수 없습니다';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: '상품 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.' }, { status: 500 });
   }
 }

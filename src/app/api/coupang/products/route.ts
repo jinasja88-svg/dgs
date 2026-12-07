@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase-admin';
+import { checkIpRateLimit, RateLimitError } from '@/lib/rate-limit';
 import type { CoupangSortKey } from '@/lib/coupang/types';
 
 const SORT_COLUMNS: Record<CoupangSortKey, string> = {
@@ -19,6 +20,17 @@ function escapeLike(s: string): string {
 }
 
 export async function GET(request: NextRequest) {
+  // 로그인 없이 열려 있는 데이터라 대량 수집을 늦춘다
+  try {
+    checkIpRateLimit(request, 'coupang', [
+      { limit: 60, windowMs: 60_000 },
+      { limit: 600, windowMs: 60 * 60_000 },
+    ]);
+  } catch (err) {
+    if (err instanceof RateLimitError) return NextResponse.json({ error: err.message }, { status: 429 });
+    throw err;
+  }
+
   const sp = request.nextUrl.searchParams;
 
   const keyword = sp.get('keyword')?.trim() || '';

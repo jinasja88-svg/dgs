@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { getPortonePayment, portoneMethodLabel, verifyPortoneWebhook } from '@/lib/portone';
+import { getPortonePayment, isAcceptedPortoneChannel, portoneMethodLabel, verifyPortoneWebhook } from '@/lib/portone';
 
 /**
  * 포트원 V2 웹훅 — 결제 상태 동기화의 최종 안전망.
@@ -56,6 +56,10 @@ export async function POST(request: NextRequest) {
   }
 
   if (payment.status === 'PAID' && order.status === 'pending') {
+    if (!isAcceptedPortoneChannel(payment)) {
+      console.error(`[webhook/portone] test-channel payment ignored: order=${paymentId}`);
+      return NextResponse.json({ ok: true, flagged: 'test_channel' });
+    }
     const expectedAmount =
       (order.total_krw ?? 0) + (order.shipping_fee ?? 0) + (order.service_fee ?? 0);
     if (payment.amount.total !== expectedAmount || payment.currency !== 'KRW') {
@@ -75,10 +79,8 @@ export async function POST(request: NextRequest) {
       })
       .eq('id', order.id)
       .eq('status', 'pending');
-  } else if (
-    (payment.status === 'CANCELLED' || payment.status === 'PARTIAL_CANCELLED') &&
-    order.status === 'paid'
-  ) {
+  } else if (payment.status === 'CANCELLED' && order.status === 'paid') {
+    // 부분 취소(PARTIAL_CANCELLED)는 주문 전체를 취소하지 않는다 — 관리자가 직접 처리
     await supabase
       .from('sourcing_orders')
       .update({ status: 'cancelled' })

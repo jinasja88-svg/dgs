@@ -12,6 +12,8 @@ import {
   FileText,
   Heart,
   ClipboardList,
+  ShoppingCart,
+  User,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -33,6 +35,26 @@ export const navItems: NavItem[] = [
   { label: '내찜목록', href: '/wishlist', icon: Heart },
   { label: '내주문목록', href: '/sourcing-orders', icon: ClipboardList },
 ];
+
+/**
+ * 모바일 하단 탭 — 구매 흐름(검색 → 찜 → 장바구니 → 주문 → 마이)만 둔다.
+ * 셀러 도구(쿠팡분석·상세페이지)는 햄버거 메뉴와 마이페이지에서 들어간다.
+ */
+export const mobileTabItems: NavItem[] = [
+  { label: '검색', href: '/shop', icon: Search },
+  { label: '찜', href: '/wishlist', icon: Heart },
+  { label: '장바구니', href: '/cart', icon: ShoppingCart },
+  { label: '주문', href: '/sourcing-orders', icon: ClipboardList },
+  { label: '마이', href: '/mypage', icon: User },
+];
+
+/** 하단 탭을 숨기는 화면: 로그인·결제(전용 하단 바 사용)·상품 상세(구매 바가 그 자리를 쓴다) */
+export function shouldHideMobileTabs(pathname: string): boolean {
+  if (['/login', '/signup', '/reset-password', '/callback', '/checkout'].some((p) => pathname === p || pathname.startsWith(p + '/'))) {
+    return true;
+  }
+  return /^\/shop\/[^/]+$/.test(pathname);
+}
 
 export const adminNavItems: NavItem[] = [
   { label: '대시보드', href: '/admin', icon: LayoutDashboard },
@@ -59,7 +81,6 @@ export const SOURCING_PREFIXES = [
   '/cart',
 ];
 
-export const HIDE_NAV_PREFIXES = ['/admin', '/login', '/signup', '/reset-password'];
 
 export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(href + '/');

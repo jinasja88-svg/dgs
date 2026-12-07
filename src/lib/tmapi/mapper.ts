@@ -252,7 +252,7 @@ export function mapItemDetailToSourcingProduct(
     weight_kg: weightKg,
     dimensions,
     tier_prices: detail.tiered_price_info?.prices?.map((p) => ({
-      begin_num: p.begin_num,
+      begin_num: Number(p.begin_num) || detail.tiered_price_info?.begin_num || 1,
       price_cny: parseFloat(p.price) || priceCny,
       price_krw: toDdalkkakKrw(parseFloat(p.price) || priceCny, exchangeRate),
     })),

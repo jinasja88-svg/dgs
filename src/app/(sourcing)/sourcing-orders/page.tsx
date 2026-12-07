@@ -6,16 +6,23 @@ import { Package } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import Skeleton from '@/components/ui/Skeleton';
 import { formatPrice, formatDate } from '@/lib/utils';
+import OrderItemImage from '@/components/sourcing/OrderItemImage';
 import type { SourcingOrder } from '@/types';
 
 export default function SourcingOrdersPage() {
-  const { data: orders, isLoading } = useQuery<SourcingOrder[]>({
+  const { data: orders, isLoading, isError, refetch, isFetching } = useQuery<SourcingOrder[]>({
     queryKey: ['sourcing-orders'],
-    queryFn: () => fetch('/api/sourcing/orders').then((r) => r.json()),
+    queryFn: async () => {
+      const r = await fetch('/api/sourcing/orders');
+      // 조회 실패를 "주문 없음"으로 보여주지 않도록 구분한다
+      if (!r.ok) throw new Error('orders load failed');
+      const data = await r.json();
+      return Array.isArray(data) ? data : [];
+    },
   });
 
   return (
-    <div className="p-6 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-text-primary">내주문목록</h1>
         <p className="text-sm text-text-tertiary mt-1">소싱 주문 내역을 확인하세요</p>
@@ -26,6 +33,19 @@ export default function SourcingOrdersPage() {
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-32" />
           ))}
+        </div>
+      ) : isError ? (
+        <div className="text-center py-20" role="alert">
+          <Package className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
+          <p className="text-text-secondary mb-4">주문 내역을 불러오지 못했습니다.</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="inline-flex items-center px-6 py-3 border border-border rounded-[var(--radius-md)] font-medium text-text-primary hover:bg-surface transition-colors disabled:opacity-50"
+          >
+            {isFetching ? '불러오는 중…' : '다시 시도'}
+          </button>
         </div>
       ) : !orders?.length ? (
         <div className="text-center py-20">
@@ -54,9 +74,7 @@ export default function SourcingOrdersPage() {
                 <span className="text-xs text-text-tertiary">{formatDate(order.created_at)}</span>
               </div>
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-surface rounded-[var(--radius-sm)] flex items-center justify-center text-xl">
-                  📦
-                </div>
+                <OrderItemImage src={order.items[0]?.image} className="w-12 h-12" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-text-primary truncate">
                     {order.items[0]?.title}
@@ -67,9 +85,12 @@ export default function SourcingOrdersPage() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-bold text-primary">
+                  <p className="text-sm font-bold text-text-primary">
                     {formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}
                   </p>
+                  {order.status === 'pending' && (
+                    <p className="text-xs font-medium text-primary-active mt-0.5">결제 대기 · 눌러서 결제</p>
+                  )}
                 </div>
               </div>
             </Link>

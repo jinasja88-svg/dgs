@@ -46,7 +46,7 @@ All product data comes from **TMAPI** (`api.tmapi.io`), a paid third-party REST 
 - **`client.ts`** — `TmapiClient` class: `searchByKeyword`, `searchByImage`, `getItemDetail` (supports `language=ko` for Korean responses). 15s timeout, 2-retry exponential backoff, rate-limit handling.
 - **`types.ts`** — TMAPI raw response types
 - **`mapper.ts`** — Maps TMAPI responses to `SourcingProduct` domain model. Three mappers: `mapSearchItemToSourcingProduct`, `mapItemDetailToSourcingProduct`, `mapImageSearchItemToSourcingProduct`
-- **`cache.ts`** — LRU cache (500 entries), TTL constants: `CACHE_TTL.SEARCH` (30m), `CACHE_TTL.DETAIL` (15m), `CACHE_TTL.IMAGE_SEARCH` (10m)
+- **`cache.ts`** — LRU cache (500 entries), TTL constants: `CACHE_TTL.SEARCH` (6h), `CACHE_TTL.DETAIL` (1h), `CACHE_TTL.DESCRIPTION` (24h), `CACHE_TTL.IMAGE_SEARCH` (1h), `CACHE_TTL.RATINGS` (24h). TMAPI bills per call, so TTLs are long; on upstream failure routes serve the expired row (`getCached(key, { allowStale: true })`).
 - **`errors.ts`** — `TmapiError`, `TmapiRateLimitError`, `TmapiAuthError`
 - **`index.ts`** — Singleton `getTmapiClient()` (reads `TMAPI_API_TOKEN`), re-exports `tmapiCache` and `CACHE_TTL`
 
@@ -82,9 +82,9 @@ Previously used for direct 1688 MTOP protocol calls via Squid proxy. Now replace
 
 | Route | Purpose |
 |-------|---------|
-| `search` | Keyword search — translates Korean→Chinese, calls TMAPI, caches 5 min |
-| `product/[id]` | Product detail — TMAPI with `language=ko`, caches 15 min (title already Korean) |
-| `image-search` | Image URL search via TMAPI, translates results, caches 10 min |
+| `search` | Keyword search — calls TMAPI (20 items/page), caches 6 h. Cache key uses the upstream sort only; recommend/rating/repurchase re-sort the same cached page |
+| `product/[id]` | Product detail — TMAPI with `language=ko`, caches 1 h (title already Korean) |
+| `image-search` | Image URL search via TMAPI (login + per-user daily quota), caches 1 h |
 | `orders` | GET list / POST create sourcing order (accepts `items[]` array for cart checkout) |
 | `orders/[id]` | GET / PATCH single order (status, tracking, admin note, cancellation) |
 | `reviews` | GET (by `?order_id=`) / POST — `sourcing_reviews` table; only allowed on `delivered` orders |
@@ -115,17 +115,32 @@ Use `createAdminClient()` only in API routes for privileged writes (e.g., `api_c
 const result = await logApiCall('search', () => client.searchByKeyword(params));
 ```
 
-### Middleware (`src/middleware.ts`)
+### Proxy / middleware (`src/proxy.ts`)
 
 - `/mypage`, `/checkout`, `/sourcing-orders` → Redirect to `/login` if unauthenticated
-- `/admin/*` → Check against `ADMIN_EMAILS` env var (comma-separated whitelist)
-- `/login`, `/signup`, `/reset-password` → Redirect to `/mypage` if already authenticated
+- `/admin/*` → requires `profiles.role = 'admin'` (checked with the service role). Every `/api/admin/*` handler re-checks this itself. `ADMIN_EMAILS` is not used by the code.
+- `/login`, `/signup`, `/reset-password` → Redirect to the safe `redirect` path (or `/mypage`) if already authenticated
+
+### Abuse and cost guards
+
+- **`src/lib/rate-limit.ts`** — `checkSourcingRateLimit(request)` (per-IP, in-memory, applied only on cache misses of the unauthenticated paid routes: search, product, ratings, product-desc) and `consumeDailyBudget` (atomic, DB-backed via the `consume_api_budget` RPC). Every TMAPI call goes through `logApiCall`, which charges the global daily TMAPI budget (`TMAPI_DAILY_LIMIT`). Routes turn `RateLimitError` into HTTP 429.
+- **`src/lib/usage-quota.ts`** — per-user daily quota for image search and detail generation (atomic `consume_user_quota` RPC).
+- **Order pricing** — `src/lib/sourcing/order-pricing.ts` verifies each order line against the 1688 product: a real `sku_id` is required when the product has SKUs, quantity must meet `min_order`, and the unit price floor comes from `getUnitPrice()` in `src/lib/sourcing/pricing.ts` (SKU price, or quantity tier price when SKU prices are uniform). The product page and cart use the same function, so keep them in sync.
+- **Payments** — `/api/checkout/confirm` and the PortOne webhook reject test-channel payments in production (`isAcceptedPortoneChannel`). Users can cancel only `pending` orders; paid orders go through support. Unpaid orders are resumed from `/sourcing-orders/[id]` via `payForOrder()` in `src/lib/checkout-payment.ts`.
+- **Security headers** are set in `next.config.ts` (`frame-ancestors 'self'`, `nosniff`, HSTS, referrer policy).
 
 ### Exchange Rate & Translation
 
 - **`src/lib/exchange-rate.ts`** — Fetches CNY→KRW rate with 1-hour in-memory cache. Falls back to 208 KRW/CNY.
 - **`src/lib/translation/`** — Korean↔Chinese machine translation via the Claude API (`translator.ts`, `@anthropic-ai/sdk`; model `claude-sonnet-5-5`, overridable by a `claude-*` `TRANSLATION_MODEL`). Keys are tried in order `CLAUDE123` → `CLAUDE321` → `ANTHROPIC_API_KEY`; a key hitting 429/billing/auth errors is put on cooldown and the next key is used. Pipeline: static lookup table (`lookup.ts`) → Supabase persistent cache (`cache.ts`, `translation_cache` table) → Claude API call. Failed translations (original text returned) are not cached. Daily call budget guarded by `translation_api_usage_daily` (`TRANSLATION_DAILY_LIMIT`). `translateProducts(products, { skipSkus: true })` translates product titles in the search route.
 - **Translation prewarm** — `/api/admin/translation-prewarm` (GET/POST, cron `CRON_SECRET` or admin) pre-translates popular `search_history` keywords + default/category first pages into the permanent cache, using a **separate** `prewarm` budget (`TRANSLATION_PREWARM_DAILY_LIMIT`) via `runWithTranslationSource` (`AsyncLocalStorage`). Live search and prewarm share `runKeywordSearch()` in `src/lib/sourcing/search.ts` so cache keys never drift. Scheduled in `vercel.json`. See `docs/translation-prewarm.md`.
+
+### Mobile shell conventions
+
+- Bottom tabs (`mobileTabItems` in `src/lib/navigation.ts`): 검색 / 찜 / 장바구니 / 주문 / 마이. Seller tools and support links live in the hamburger menu and `/mypage`. Tabs are hidden on auth, checkout and product-detail routes (`shouldHideMobileTabs`), which then set `--mobile-bottom-nav-height: 0px`; pages with their own fixed bottom bar set `--mobile-action-bar-height` so `SupportChatWidget` floats above it.
+- Overlays: drawers/menus use `z-[60]`, `Modal` uses `z-[70]` (tabs and chat are `z-50`), all padded with the safe-area variables.
+- Inputs are forced to 16px below 768px in `globals.css` (prevents iOS focus zoom). Heading defaults live in `@layer base` so utility classes can override them.
+- In the native app (`.native-app` on `<html>`, set by `native-init.ts`) the business footer is shown only on `/mypage` and `/about`.
 
 ### Client-Side State
 
@@ -139,7 +154,7 @@ const result = await logApiCall('search', () => client.searchByKeyword(params));
 ### Shop Page — Infinite Scroll
 
 `src/app/(sourcing)/shop/page.tsx` uses `useInfiniteQuery` (TanStack Query v5):
-- Loads 20 products per page
+- Loads 20 products per page (TMAPI's maximum per call)
 - `IntersectionObserver` on a sentinel element (300px before bottom) triggers `fetchNextPage()`
 - `queryKey: ['sourcing-search', keyword, selectedCategory]` — changing either resets the list automatically
 
@@ -171,8 +186,9 @@ CLAUDE321                      # Fallback Claude API key (used when CLAUDE123 is
 TRANSLATION_MODEL              # Optional — claude-* model id, default claude-sonnet-5-5
 TRANSLATION_DAILY_LIMIT        # Optional — default 1000 Claude translation calls/day, 0 disables, -1 unlimited
 TRANSLATION_PREWARM_DAILY_LIMIT # Optional — default 1000 prewarm translation calls/day (separate budget from live)
+TMAPI_DAILY_LIMIT              # Optional — default 2000 TMAPI calls/day across the whole site, -1 unlimited
+PORTONE_ALLOW_TEST_PAYMENTS    # Optional — 'true' lets test-channel payments confirm orders in production (default: rejected)
 CRON_SECRET                    # Bearer secret for /api/admin/translation-prewarm cron/manual trigger
-ADMIN_EMAILS                   # Comma-separated admin email whitelist
 LLM_PROVIDER                   # huggingface (default) or gemini
 HUGGINGFACE_API_TOKEN          # HF Serverless API token (hf_...)
 GEMINI_API_KEY                 # Required only when LLM_PROVIDER=gemini
@@ -202,6 +218,8 @@ Key tables beyond standard auth:
 | `search_history` | Keyword search log per user |
 | `shipping_addresses` | User delivery addresses with `is_default` flag |
 | `api_call_logs` | deny-all RLS, service role only |
+| `api_usage_daily` | Daily counters for site-wide paid-API budgets (service role only, written by `consume_api_budget`) |
+| `cs_inquiries`, `cs_returns` | Users may select and insert their own rows only; status, refund amount and replies are written by the admin API |
 
 New tables (`shipping_addresses`, `sourcing_reviews`) and `preferred_categories` column must be created manually in Supabase SQL Editor — they are **not** in the migrations directory.
 

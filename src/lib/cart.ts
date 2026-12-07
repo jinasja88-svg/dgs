@@ -1,5 +1,15 @@
 import type { SourcingCartItem } from '@/types';
 import { getScopedJSON, setScopedJSON, removeScoped } from './client-scope';
+import { getTierForQuantity } from './sourcing/pricing';
+
+/** 구간가 상품은 수량이 바뀌면 그 수량의 구간 단가로 다시 맞춘다 (서버 주문 검증과 같은 규칙) */
+function applyTierPrice(item: SourcingCartItem): void {
+  const tier = getTierForQuantity(item.tier_prices, item.quantity);
+  if (tier && tier.price_krw > 0) {
+    item.price_krw = tier.price_krw;
+    item.price_cny = tier.price_cny;
+  }
+}
 
 const CART_KEY = 'ddalkkak-cart'; // 계정별 스코핑은 client-scope가 담당
 const BUY_NOW_KEY = 'ddalkkak-buy-now';
@@ -21,6 +31,8 @@ export function addToCart(item: SourcingCartItem): { success: boolean; removed?:
   let removed = false;
   if (existing) {
     existing.quantity += item.quantity;
+    if (item.tier_prices) existing.tier_prices = item.tier_prices;
+    applyTierPrice(existing);
   } else {
     if (cart.length >= MAX_ITEMS) {
       cart.shift();
@@ -42,6 +54,7 @@ export function updateCartQty(productId: string, skuId: string | undefined, quan
     return;
   }
   item.quantity = quantity;
+  applyTierPrice(item);
   saveCart(cart);
 }
 

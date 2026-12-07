@@ -7,14 +7,19 @@ import { Suspense } from 'react';
 import { isNative, platform } from '@/lib/capacitor';
 import { NATIVE_APP_SCHEME, getSafeRedirectPath } from '@/lib/native-scheme';
 
+const CONSENT_KEY = 'ddalkkak-terms-agreed';
+
 function LoginContent() {
   const supabase = createClient();
   const searchParams = useSearchParams();
   const redirect = getSafeRedirectPath(searchParams.get('redirect'));
   const queryError = searchParams.get('error');
   const [hashError, setHashError] = useState<string | null>(null);
-  const [agreeTerms, setAgreeTerms] = useState(true);
-  const [agreePrivacy, setAgreePrivacy] = useState(true);
+  // 동의는 사용자가 직접 체크해야 한다(미리 체크해 두지 않음). 한 번 동의한 기기에서는 다음부터 기억한다.
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState<string | null>(null);
+  const [showEmailForm, setShowEmailForm] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [emailLoading, setEmailLoading] = useState(false);
@@ -29,29 +34,63 @@ function LoginContent() {
     if (!canLogin || emailLoading) return;
     setEmailLoading(true);
     setEmailError(null);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setEmailError('이메일 또는 비밀번호가 올바르지 않습니다.');
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        // 400: 잘못된 계정 정보. 그 외(네트워크·서버 오류)는 비밀번호 문제로 안내하지 않는다.
+        setEmailError(
+          error.status === 400
+            ? '이메일 또는 비밀번호가 올바르지 않습니다.'
+            : '로그인하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해주세요.'
+        );
+        setEmailLoading(false);
+        return;
+      }
+    } catch {
+      setEmailError('로그인하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해주세요.');
       setEmailLoading(false);
       return;
     }
-    window.location.href = redirect;
+    rememberConsent();
+    window.location.assign(redirect);
   };
 
   useEffect(() => {
     setShowApple(isNative && platform === 'ios');
+    try {
+      if (localStorage.getItem(CONSENT_KEY)) {
+        setAgreeTerms(true);
+        setAgreePrivacy(true);
+      }
+    } catch {}
     const hash = window.location.hash;
     if (hash) {
       const params = new URLSearchParams(hash.substring(1));
-      const desc = params.get('error_description');
-      if (desc) setHashError(decodeURIComponent(desc));
+      // 제공자가 돌려준 영문 원문 대신 안내 문구를 보여준다
+      if (params.get('error') || params.get('error_description')) {
+        setHashError(
+          params.get('error') === 'access_denied'
+            ? '로그인을 취소하셨습니다.'
+            : '로그인에 실패했습니다. 다시 시도해주세요.'
+        );
+      }
     }
   }, []);
+
+  const rememberConsent = () => {
+    try {
+      localStorage.setItem(CONSENT_KEY, new Date().toISOString());
+    } catch {}
+  };
 
   const errorMessage = hashError || (queryError === 'auth_failed' ? '로그인에 실패했습니다. 다시 시도해주세요.' : null);
 
   const handleOAuth = async (provider: 'google' | 'kakao' | 'apple') => {
     const scopes = provider === 'kakao' ? { scopes: 'account_email profile_nickname' } : {};
+    rememberConsent();
+    setOauthLoading(provider);
+    // 시스템 브라우저로 넘어갔다가 취소하고 돌아온 경우 버튼이 계속 잠겨 있지 않게 한다
+    setTimeout(() => setOauthLoading(null), 8000);
 
     if (isNative) {
       // 앱: Google 등은 내장 웹뷰 로그인을 차단하므로 시스템 브라우저에서 인증하고,
@@ -66,6 +105,7 @@ function LoginContent() {
       });
       if (error || !data?.url) {
         setHashError('로그인을 시작하지 못했습니다. 다시 시도해주세요.');
+        setOauthLoading(null);
         return;
       }
       const { Browser } = await import('@capacitor/browser');
@@ -91,27 +131,60 @@ function LoginContent() {
         </div>
 
         {errorMessage && (
-          <div className="mb-6 p-3 bg-danger-5 border border-danger/20 rounded-[var(--radius-md)] text-sm text-danger">
+          <div role="alert" className="mb-6 p-3 bg-danger-5 border border-danger/20 rounded-[var(--radius-md)] text-sm text-danger">
             {errorMessage}
           </div>
         )}
 
+        <div className="mb-5 space-y-1">
+          <label className="flex items-center gap-2.5 cursor-pointer min-h-11">
+            <input
+              type="checkbox"
+              checked={agreeTerms}
+              onChange={(e) => setAgreeTerms(e.target.checked)}
+              className="w-5 h-5 flex-shrink-0 accent-[var(--color-primary)] cursor-pointer"
+            />
+            <span className="text-sm text-text-secondary">
+              <span className="text-primary-active font-semibold">[필수]</span>{' '}
+              <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">
+                이용약관
+              </a>에 동의합니다
+            </span>
+          </label>
+          <label className="flex items-center gap-2.5 cursor-pointer min-h-11">
+            <input
+              type="checkbox"
+              checked={agreePrivacy}
+              onChange={(e) => setAgreePrivacy(e.target.checked)}
+              className="w-5 h-5 flex-shrink-0 accent-[var(--color-primary)] cursor-pointer"
+            />
+            <span className="text-sm text-text-secondary">
+              <span className="text-primary-active font-semibold">[필수]</span>{' '}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">
+                개인정보처리방침
+              </a>에 동의합니다
+            </span>
+          </label>
+          {!canLogin && (
+            <p className="text-xs text-text-secondary">약관에 모두 동의하면 로그인 버튼이 활성화됩니다.</p>
+          )}
+        </div>
         <div className="space-y-3">
           {showApple && (
             <button
               onClick={() => handleOAuth('apple')}
-              disabled={!canLogin}
+              disabled={!canLogin || !!oauthLoading}
               className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-black rounded-[var(--radius-md)] text-sm font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#ffffff">
                 <path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.02-1.5-2.62-1.7-3.19-1.73-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.67-2.15.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.31-.89-2.33-3.54zM14.18 6.1c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.58-2.57 1.32-.56.65-1.06 1.7-.93 2.7.98.08 1.98-.5 2.59-1.24z" />
               </svg>
-              Apple로 계속하기
+              {oauthLoading === 'apple' ? '이동 중…' : 'Apple로 계속하기'}
             </button>
           )}
           <button
             onClick={() => handleOAuth('google')}
-            disabled={!canLogin}
+            disabled={!canLogin || !!oauthLoading}
             className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-border rounded-[var(--radius-md)] hover:bg-surface transition-colors text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -120,87 +193,66 @@ function LoginContent() {
               <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
               <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
             </svg>
-            Google로 계속하기
+            {oauthLoading === 'google' ? '이동 중…' : 'Google로 계속하기'}
           </button>
 
           <button
             onClick={() => handleOAuth('kakao')}
-            disabled={!canLogin}
+            disabled={!canLogin || !!oauthLoading}
             className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-[#FEE500] rounded-[var(--radius-md)] hover:bg-[#FDD800] transition-colors text-sm font-medium text-[#191919] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#FEE500]"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#191919">
               <path d="M12 3C6.48 3 2 6.36 2 10.44c0 2.62 1.75 4.93 4.38 6.24l-1.12 4.16a.37.37 0 00.56.4l4.83-3.2c.44.04.89.06 1.35.06 5.52 0 10-3.36 10-7.5S17.52 3 12 3z" />
             </svg>
-            카카오로 계속하기
+            {oauthLoading === 'kakao' ? '이동 중…' : '카카오로 계속하기'}
           </button>
         </div>
 
-        {/* 이메일/비밀번호 로그인 */}
-        <div className="flex items-center gap-3 my-5">
-          <div className="flex-1 border-t border-border" />
-          <span className="text-xs text-text-tertiary">또는 이메일로 로그인</span>
-          <div className="flex-1 border-t border-border" />
-        </div>
-        <form onSubmit={handleEmailLogin} className="space-y-2.5">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="이메일"
-            autoComplete="email"
-            className="w-full px-4 py-3 border border-border rounded-[var(--radius-md)] text-sm focus:outline-none focus:border-primary"
-          />
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="비밀번호"
-            autoComplete="current-password"
-            className="w-full px-4 py-3 border border-border rounded-[var(--radius-md)] text-sm focus:outline-none focus:border-primary"
-          />
-          {emailError && <p className="text-xs text-danger">{emailError}</p>}
+        {/* 이메일 계정은 별도로 발급받은 경우에만 사용 — 기본은 접어 둔다 */}
+        <div className="mt-6 text-center">
           <button
-            type="submit"
-            disabled={!canLogin || emailLoading || !email || !password}
-            className="w-full px-4 py-3 bg-primary text-white rounded-[var(--radius-md)] text-sm font-bold hover:bg-primary-60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            type="button"
+            onClick={() => setShowEmailForm((v) => !v)}
+            aria-expanded={showEmailForm}
+            className="min-h-11 px-3 text-sm text-text-secondary underline underline-offset-2"
           >
-            {emailLoading ? '로그인 중...' : '이메일로 로그인'}
+            이메일 계정으로 로그인
           </button>
-        </form>
-
-        <div className="mt-6 space-y-2.5">
-          <label className="flex items-start gap-2.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={agreeTerms}
-              onChange={(e) => setAgreeTerms(e.target.checked)}
-              className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/30 cursor-pointer"
-            />
-            <span className="text-xs text-text-secondary">
-              <span className="text-primary font-semibold">[필수]</span>{' '}
-              <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">
-                이용약관
-              </a>에 동의합니다
-            </span>
-          </label>
-          <label className="flex items-start gap-2.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={agreePrivacy}
-              onChange={(e) => setAgreePrivacy(e.target.checked)}
-              className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/30 cursor-pointer"
-            />
-            <span className="text-xs text-text-secondary">
-              <span className="text-primary font-semibold">[필수]</span>{' '}
-              <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary transition-colors">
-                개인정보처리방침
-              </a>에 동의합니다
-            </span>
-          </label>
-          {!canLogin && (
-            <p className="text-[11px] text-text-tertiary pl-6">약관에 모두 동의해야 로그인할 수 있습니다.</p>
-          )}
         </div>
+        {showEmailForm && (
+          <form onSubmit={handleEmailLogin} className="space-y-2.5 mt-2">
+            <p className="text-xs text-text-secondary">
+              이메일 계정은 별도로 발급받은 경우에만 사용합니다. 계정이 없다면 위의 소셜 계정으로 바로 시작할 수 있습니다.
+            </p>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="이메일"
+              aria-label="이메일"
+              autoComplete="email"
+              className="w-full px-4 py-3 border border-border rounded-[var(--radius-md)] text-base focus:outline-none focus:border-primary"
+            />
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="비밀번호"
+              aria-label="비밀번호"
+              autoComplete="current-password"
+              className="w-full px-4 py-3 border border-border rounded-[var(--radius-md)] text-base focus:outline-none focus:border-primary"
+            />
+            {emailError && <p role="alert" className="text-xs text-danger">{emailError}</p>}
+            <button
+              type="submit"
+              disabled={!canLogin || emailLoading || !email || !password}
+              className="w-full px-4 py-3 bg-primary text-white rounded-[var(--radius-md)] text-sm font-bold hover:bg-primary-60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {emailLoading ? '로그인 중...' : '이메일로 로그인'}
+            </button>
+            <p className="text-xs text-text-tertiary">비밀번호를 잊으셨다면 고객센터(문의하기)로 연락해주세요.</p>
+          </form>
+        )}
       </div>
     </div>
   );

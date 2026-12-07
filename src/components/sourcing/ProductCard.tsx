@@ -107,18 +107,20 @@ export default function ProductCard({
             onToggleWishlist(product);
           }}
           className={cn(
-            'absolute top-3 right-3 w-8 h-8 rounded-full bg-canvas/90 backdrop-blur-sm',
-            'flex items-center justify-center transition shadow-float',
-            'hover:scale-110'
+            // 눌리는 영역은 44px, 보이는 원은 32px
+            'absolute top-1 right-1 w-11 h-11 flex items-center justify-center'
           )}
           aria-label={isWishlisted ? '찜 해제' : '찜하기'}
+          aria-pressed={isWishlisted}
         >
-          <Heart
-            className={cn(
-              'w-[18px] h-[18px]',
-              isWishlisted ? 'fill-primary text-primary' : 'text-ink'
-            )}
-          />
+          <span className="w-8 h-8 rounded-full bg-canvas/90 backdrop-blur-sm flex items-center justify-center transition shadow-float hover:scale-110">
+            <Heart
+              className={cn(
+                'w-[18px] h-[18px]',
+                isWishlisted ? 'fill-primary text-primary' : 'text-ink'
+              )}
+            />
+          </span>
         </button>
 
         {/* Bottom-right "유사 검색" pill — desktop hover only */}
@@ -131,15 +133,16 @@ export default function ProductCard({
               onSimilarSearch(product.images[0]);
             }}
             className={cn(
-              'absolute bottom-3 right-3 hidden md:inline-flex items-center gap-1',
-              'px-2.5 py-1 rounded-full bg-canvas/90 backdrop-blur-sm shadow-float',
-              'text-[11px] font-medium text-ink',
-              'opacity-0 group-hover:opacity-100 transition'
+              // 터치 화면에는 hover가 없으므로 모바일에서는 항상 보이는 아이콘 버튼, 데스크톱은 hover 시 표시
+              'absolute bottom-1 right-1 md:bottom-3 md:right-3 w-11 h-11 md:w-auto md:h-auto flex items-center justify-center',
+              'md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 transition'
             )}
-            title="유사 상품 검색"
+            aria-label="이 사진과 비슷한 상품 검색"
           >
-            <Search className="w-3 h-3" />
-            유사 검색
+            <span className="inline-flex items-center gap-1 w-8 h-8 md:w-auto md:h-auto justify-center md:px-2.5 md:py-1 rounded-full bg-canvas/90 backdrop-blur-sm shadow-float text-[11px] font-medium text-ink">
+              <Search className="w-4 h-4 md:w-3 md:h-3" />
+              <span className="hidden md:inline">유사 검색</span>
+            </span>
           </button>
         )}
       </div>
@@ -155,7 +158,7 @@ export default function ProductCard({
         {(product.seller?.name || (product.min_order && product.min_order > 1)) && (
           <p className="text-xs text-muted truncate">
             {product.seller?.name}
-            {product.min_order && product.min_order > 1 && ` · MOQ ${product.min_order}`}
+            {product.min_order && product.min_order > 1 && ` · 최소 ${product.min_order.toLocaleString('ko-KR')}개`}
           </p>
         )}
 

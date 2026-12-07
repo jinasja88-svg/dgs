@@ -5,6 +5,7 @@ import { Heart, Trash2, ShoppingCart, Search } from 'lucide-react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/Modal';
 import { formatPrice } from '@/lib/utils';
 import { createClient } from '@/lib/supabase';
 
@@ -109,9 +110,16 @@ export default function WishlistPage() {
     load();
   }, []);
 
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+
   const removeItem = async (productId: string) => {
     if (isLoggedIn) {
-      await fetch(`/api/sourcing/wishlist?product_id=${productId}`, { method: 'DELETE' });
+      // 서버가 거절했는데 화면에서만 지워지는 일이 없도록 응답을 확인한다
+      const res = await fetch(`/api/sourcing/wishlist?product_id=${productId}`, { method: 'DELETE' }).catch(() => null);
+      if (!res?.ok) {
+        toast.error('삭제하지 못했습니다. 잠시 후 다시 시도해주세요.');
+        return;
+      }
     } else {
       const updated = items.filter((item) => item.product_id !== productId);
       saveLocalWishlist(updated);
@@ -120,15 +128,21 @@ export default function WishlistPage() {
   };
 
   const clearAll = async () => {
+    setShowClearConfirm(false);
     if (isLoggedIn) {
-      await Promise.allSettled(
+      const results = await Promise.all(
         items.map((item) =>
           fetch(`/api/sourcing/wishlist?product_id=${item.product_id}`, { method: 'DELETE' })
+            .then((res) => ({ id: item.product_id, ok: res.ok }))
+            .catch(() => ({ id: item.product_id, ok: false }))
         )
       );
-    } else {
-      saveLocalWishlist([]);
+      const failed = new Set(results.filter((r) => !r.ok).map((r) => r.id));
+      setItems((prev) => prev.filter((item) => failed.has(item.product_id)));
+      if (failed.size > 0) toast.error(`${failed.size}개 상품을 삭제하지 못했습니다. 다시 시도해주세요.`);
+      return;
     }
+    saveLocalWishlist([]);
     setItems([]);
   };
 
@@ -149,7 +163,7 @@ export default function WishlistPage() {
   }
 
   return (
-    <div className="p-6 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-text-primary">내찜목록</h1>
@@ -157,8 +171,9 @@ export default function WishlistPage() {
         </div>
         {items.length > 0 && (
           <button
-            onClick={clearAll}
-            className="text-xs text-text-tertiary hover:text-danger transition-colors"
+            type="button"
+            onClick={() => setShowClearConfirm(true)}
+            className="text-sm text-text-secondary hover:text-danger transition-colors py-3 pl-3"
           >
             전체 삭제
           </button>
@@ -203,11 +218,8 @@ export default function WishlistPage() {
                 <Link href={`/shop/${item.product_id}`} className="hover:text-primary transition-colors">
                   <h3 className="text-sm font-medium text-text-primary line-clamp-1">{item.title}</h3>
                 </Link>
-                {item.title_zh && (
-                  <p className="text-xs text-text-tertiary line-clamp-1 mt-0.5">{item.title_zh}</p>
-                )}
                 <div className="flex items-baseline gap-2 mt-1.5">
-                  <span className="text-base font-bold text-primary">{formatPrice(item.price_krw)}</span>
+                  <span className="text-base font-bold text-text-primary">{formatPrice(item.price_krw)}</span>
                   <span className="text-xs text-text-tertiary">¥{item.price_cny}</span>
                 </div>
                 {item.seller_name && (
@@ -223,8 +235,10 @@ export default function WishlistPage() {
                   </Button>
                 </Link>
                 <button
+                  type="button"
+                  aria-label={`${item.title} 찜 해제`}
                   onClick={() => removeItem(item.product_id)}
-                  className="p-2 text-text-tertiary hover:text-danger transition-colors rounded-[var(--radius-sm)] hover:bg-danger-5"
+                  className="w-11 h-11 -mr-2 flex items-center justify-center text-text-tertiary hover:text-danger transition-colors rounded-[var(--radius-sm)] hover:bg-danger-5"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -233,6 +247,14 @@ export default function WishlistPage() {
           ))}
         </div>
       )}
+
+      <Modal isOpen={showClearConfirm} onClose={() => setShowClearConfirm(false)} title="찜 목록 비우기" size="sm">
+        <p className="text-sm text-text-secondary mb-5">찜한 상품 {items.length}개를 모두 삭제할까요? 되돌릴 수 없습니다.</p>
+        <div className="flex gap-2">
+          <Button variant="tertiary" className="flex-1" onClick={() => setShowClearConfirm(false)}>취소</Button>
+          <Button className="flex-1" onClick={clearAll}>모두 삭제</Button>
+        </div>
+      </Modal>
     </div>
   );
 }

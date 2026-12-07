@@ -27,6 +27,9 @@ export async function POST(request: NextRequest) {
   if (!category || !title || !content) {
     return NextResponse.json({ error: '필수 항목이 누락되었습니다' }, { status: 400 });
   }
+  if (typeof title !== 'string' || typeof content !== 'string' || title.length > 200 || content.length > 5000) {
+    return NextResponse.json({ error: '제목은 200자, 내용은 5,000자까지 입력할 수 있습니다' }, { status: 400 });
+  }
 
   if (order_id) {
     const { data: order } = await supabase

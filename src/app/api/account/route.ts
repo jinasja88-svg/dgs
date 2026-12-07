@@ -45,7 +45,18 @@ export async function DELETE() {
     .eq('status', 'pending');
 
   // 개인정보 삭제 — 일부 테이블 실패가 탈퇴 자체를 막지 않도록 개별 처리하되, 실패는 기록
-  const personalTables = ['push_tokens', 'shipping_addresses', 'sourcing_wishlist_items', 'search_history'];
+  // (반품 접수 cs_returns 는 주문·환불 기록의 일부라 주문과 함께 보존한다)
+  const personalTables = [
+    'push_tokens',
+    'shipping_addresses',
+    'sourcing_wishlist_items',
+    'search_history',
+    'cs_chat_conversations', // 메시지는 FK cascade로 함께 삭제
+    'cs_inquiries',
+    'sourcing_reviews',
+    'coupang_user_costs',
+    'user_api_usage_daily',
+  ];
   for (const table of personalTables) {
     const { error } = await admin.from(table).delete().eq('user_id', user.id);
     if (error) console.error(`[account-delete] ${table} 삭제 실패`, error.message);

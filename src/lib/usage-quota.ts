@@ -43,26 +43,16 @@ export async function consumeDailyQuota(userId: string, feature: QuotaFeature): 
   memoryUsage.set(memKey, memCount + 1);
 
   try {
-    const supabase = createAdminClient();
-    const { data } = await supabase
-      .from('user_api_usage_daily')
-      .select('calls')
-      .eq('user_id', userId)
-      .eq('usage_date', today)
-      .eq('feature', feature)
-      .maybeSingle();
-
-    const calls = data?.calls ?? 0;
-    if (calls >= limit) return false;
-
-    await supabase
-      .from('user_api_usage_daily')
-      .upsert(
-        { user_id: userId, usage_date: today, feature, calls: calls + 1, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id,usage_date,feature' }
-      );
+    // 읽고-쓰기 대신 DB에서 원자적으로 증가시켜 동시 요청으로 한도를 넘기지 못하게 한다
+    const { data, error } = await createAdminClient().rpc('consume_user_quota', {
+      p_user_id: userId,
+      p_date: today,
+      p_feature: feature,
+      p_limit: limit,
+    });
+    if (!error && data === false) return false;
   } catch {
-    // 테이블 미적용 시 메모리 카운터만으로 동작
+    // RPC 미적용 시 메모리 카운터만으로 동작
   }
   return true;
 }

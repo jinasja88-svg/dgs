@@ -3,7 +3,7 @@
 
 @font-face {
   font-family: "Hakgyoansim Allimjang";
-  src: url("/fonts/hakgyoansim-allimjang-r.ttf") format("truetype");
+  src: url("/fonts/hakgyoansim-allimjang-r.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -11,10 +11,25 @@
 
 @font-face {
   font-family: "Hakgyoansim Allimjang";
-  src: url("/fonts/hakgyoansim-allimjang-b.ttf") format("truetype");
+  src: url("/fonts/hakgyoansim-allimjang-b.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
+}
+
+/* iOS는 16px 미만 입력창에 포커스하면 화면을 확대하고 되돌리지 않는다. 모바일에서는 입력 글자를 16px로 고정.
+   (레이어 밖 규칙이라 Tailwind의 text-sm 유틸리티보다 우선한다) */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* 앱(웹뷰)에서는 화면마다 사업자 푸터를 반복하지 않는다 — 마이페이지·회사소개에서만 보여준다 */
+.native-app footer[data-site-footer]:not([data-show-in-app="true"]) {
+  display: none;
 }
 
 /* Safe area insets for native app (iOS notch, Android navigation bar) */
@@ -197,13 +212,17 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* DESIGN.md §3 — display headings keep modest weight; only rating-display goes 700 */
-h1 { font-size: 28px; font-weight: 700; line-height: 1.43; letter-spacing: 0; font-family: var(--font-body); }
-h2 { font-size: 22px; font-weight: 600; line-height: 1.2;  letter-spacing: 0; font-family: var(--font-body); }
-h3 { font-size: 21px; font-weight: 700; line-height: 1.43; font-family: var(--font-body); }
-h4 { font-size: 20px; font-weight: 600; line-height: 1.2;  letter-spacing: 0; font-family: var(--font-body); }
-h5 { font-size: 16px; font-weight: 600; line-height: 1.25; font-family: var(--font-body); }
-h6 { font-size: 16px; font-weight: 500; line-height: 1.25; font-family: var(--font-body); }
+/* DESIGN.md §3 — display headings keep modest weight; only rating-display goes 700.
+   base 레이어에 둔다: 레이어 밖에 두면 text-sm, text-[15px] 같은 유틸리티 클래스보다 우선해
+   컴포넌트에서 지정한 제목 크기가 전부 무시된다 (카드 제목이 21px로 커지는 문제). */
+@layer base {
+  h1 { font-size: 28px; font-weight: 700; line-height: 1.43; letter-spacing: 0; font-family: var(--font-body); }
+  h2 { font-size: 22px; font-weight: 600; line-height: 1.2;  letter-spacing: 0; font-family: var(--font-body); }
+  h3 { font-size: 21px; font-weight: 700; line-height: 1.43; font-family: var(--font-body); }
+  h4 { font-size: 20px; font-weight: 600; line-height: 1.2;  letter-spacing: 0; font-family: var(--font-body); }
+  h5 { font-size: 16px; font-weight: 600; line-height: 1.25; font-family: var(--font-body); }
+  h6 { font-size: 16px; font-weight: 500; line-height: 1.25; font-family: var(--font-body); }
+}
 
 /* Animation delays */
 .delay-1 { animation-delay: 0.1s; }

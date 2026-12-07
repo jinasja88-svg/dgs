@@ -42,10 +42,12 @@ export class LRUCache {
   }
 }
 
-// TTL constants
+// TTL constants — TMAPI는 호출당 과금이라 길게 잡는다.
+// 주문 시 가격 검증은 DETAIL 캐시 기준 + 허용 오차(3%)로 동작한다.
 export const CACHE_TTL = {
-  SEARCH: 30 * 60 * 1000,      // 30 minutes (번역 포함 결과라 재생성 비용이 큼)
-  DETAIL: 15 * 60 * 1000,      // 15 minutes
-  IMAGE_SEARCH: 10 * 60 * 1000, // 10 minutes
-  RATINGS: 30 * 60 * 1000,      // 30 minutes
+  SEARCH: 6 * 60 * 60 * 1000,        // 6 hours (번역 포함 결과라 재생성 비용이 큼)
+  DETAIL: 60 * 60 * 1000,            // 1 hour (가격·재고)
+  DESCRIPTION: 24 * 60 * 60 * 1000,  // 24 hours (상세 설명 HTML은 거의 바뀌지 않음)
+  IMAGE_SEARCH: 60 * 60 * 1000,      // 1 hour
+  RATINGS: 24 * 60 * 60 * 1000,      // 24 hours
 } as const;

@@ -28,6 +28,7 @@ export interface PortonePayment {
   currency: string;
   method?: { type?: string; provider?: string; card?: unknown; easyPay?: { provider?: string } };
   customData?: string;
+  channel?: { type?: 'LIVE' | 'TEST'; pgProvider?: string };
 }
 
 /**
@@ -50,6 +51,16 @@ export async function getPortonePayment(paymentId: string): Promise<PortonePayme
   } catch {
     return null;
   }
+}
+
+/**
+ * 테스트 채널 결제는 돈이 움직이지 않으므로 운영에서는 주문을 확정하지 않는다.
+ * 개발·스테이징에서 테스트 결제를 쓰려면 PORTONE_ALLOW_TEST_PAYMENTS=true.
+ */
+export function isAcceptedPortoneChannel(payment: PortonePayment): boolean {
+  if (payment.channel?.type !== 'TEST') return true;
+  if (process.env.PORTONE_ALLOW_TEST_PAYMENTS === 'true') return true;
+  return process.env.VERCEL_ENV ? process.env.VERCEL_ENV !== 'production' : process.env.NODE_ENV !== 'production';
 }
 
 /** method.type → 사용자 표시용 결제수단 문자열 */

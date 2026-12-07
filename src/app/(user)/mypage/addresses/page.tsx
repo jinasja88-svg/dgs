@@ -34,6 +34,7 @@ const EMPTY_FORM = {
 export default function AddressesPage() {
   const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
   const { data: addresses = [], isLoading } = useQuery<ShippingAddress[]>({
@@ -129,19 +130,21 @@ export default function AddressesPage() {
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center -mr-3 -my-2">
                   {!addr.is_default && (
                     <button
+                      type="button"
                       onClick={() => setDefaultMutation.mutate(addr.id)}
-                      className="text-text-tertiary hover:text-primary transition-colors"
-                      title="기본 배송지로 설정"
+                      className="min-h-11 px-2 inline-flex items-center gap-1 text-xs text-text-secondary hover:text-primary-active transition-colors"
                     >
-                      <Star className="w-4 h-4" />
+                      <Star className="w-4 h-4" /> 기본으로
                     </button>
                   )}
                   <button
-                    onClick={() => deleteMutation.mutate(addr.id)}
-                    className="text-text-tertiary hover:text-danger transition-colors"
+                    type="button"
+                    aria-label={`${addr.label} 배송지 삭제`}
+                    onClick={() => setDeleteTarget(addr.id)}
+                    className="w-11 h-11 flex items-center justify-center text-text-tertiary hover:text-danger transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -156,6 +159,22 @@ export default function AddressesPage() {
           ))}
         </div>
       )}
+
+      <Modal isOpen={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="배송지 삭제" size="sm">
+        <p className="text-sm text-text-secondary mb-5">이 배송지를 삭제할까요?</p>
+        <div className="flex gap-2">
+          <Button variant="tertiary" className="flex-1" onClick={() => setDeleteTarget(null)}>취소</Button>
+          <Button
+            className="flex-1"
+            onClick={() => {
+              if (deleteTarget) deleteMutation.mutate(deleteTarget);
+              setDeleteTarget(null);
+            }}
+          >
+            삭제
+          </Button>
+        </div>
+      </Modal>
 
       <Modal isOpen={showModal} onClose={() => { setShowModal(false); setForm(EMPTY_FORM); }} title="배송지 추가">
         <form onSubmit={handleSubmit} className="space-y-4">

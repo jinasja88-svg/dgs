@@ -4,7 +4,16 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { generateOrderNumber } from '@/lib/utils';
 import { getDomesticShippingFee } from '@/lib/shipping';
 import { verifyOrderItemPrices, OrderPriceError } from '@/lib/sourcing/order-pricing';
+import { isValidProductId } from '@/lib/sourcing/product-id';
 import type { BusinessInfo } from '@/types';
+
+const MAX_ORDER_ITEMS = 50; // 장바구니 최대 종수와 동일
+const MAX_ITEM_QUANTITY = 1_000_000;
+
+
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
 
 function clean(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -90,30 +99,42 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: '주문 상품이 없습니다.' }, { status: 400 });
   }
 
+  if (rawItems.length > MAX_ORDER_ITEMS) {
+    return NextResponse.json({ error: `한 번에 주문할 수 있는 상품은 최대 ${MAX_ORDER_ITEMS}종입니다.` }, { status: 400 });
+  }
+
   for (const item of rawItems) {
-    if (!item.product_id || !item.title || typeof item.quantity !== 'number' || item.quantity < 1) {
+    if (
+      !item ||
+      !isValidProductId(String(item.product_id ?? '')) ||
+      !item.title ||
+      !Number.isSafeInteger(item.quantity) ||
+      item.quantity < 1 ||
+      item.quantity > MAX_ITEM_QUANTITY
+    ) {
       return NextResponse.json({ error: '상품 정보가 올바르지 않습니다.' }, { status: 400 });
     }
-    if (typeof item.price_cny !== 'number' || item.price_cny <= 0 || typeof item.price_krw !== 'number' || item.price_krw <= 0) {
+    if (!isPositiveFinite(item.price_cny) || !isPositiveFinite(item.price_krw)) {
       return NextResponse.json({ error: '상품 가격이 올바르지 않습니다.' }, { status: 400 });
     }
   }
 
   // 저장할 필드만 골라내고 수량은 정수로 고정
-  const items = rawItems.map((item) => ({
+  const requestedItems = rawItems.map((item) => ({
     product_id: String(item.product_id),
-    title: String(item.title),
-    image: typeof item.image === 'string' ? item.image : '',
-    sku_id: typeof item.sku_id === 'string' && item.sku_id ? item.sku_id : undefined,
-    sku_name: typeof item.sku_name === 'string' ? item.sku_name : undefined,
-    quantity: Math.floor(item.quantity),
+    title: String(item.title).slice(0, 300),
+    image: typeof item.image === 'string' && /^https?:\/\//.test(item.image) ? item.image.slice(0, 1000) : '',
+    sku_id: typeof item.sku_id === 'string' && item.sku_id ? item.sku_id.slice(0, 64) : undefined,
+    sku_name: typeof item.sku_name === 'string' ? item.sku_name.slice(0, 300) : undefined,
+    quantity: item.quantity,
     price_cny: item.price_cny,
     price_krw: Math.round(item.price_krw),
   }));
 
-  // 단가는 1688 원장과 대조하고, 합계는 서버에서 계산 (클라이언트 합계 신뢰하지 않음)
+  // 단가·옵션·최소수량은 1688 원장과 대조하고, 합계는 서버에서 계산 (클라이언트 합계 신뢰하지 않음)
+  let items: typeof requestedItems;
   try {
-    await verifyOrderItemPrices(items);
+    items = await verifyOrderItemPrices(requestedItems);
   } catch (err) {
     if (err instanceof OrderPriceError) {
       return NextResponse.json({ error: err.message }, { status: 409 });

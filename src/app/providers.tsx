@@ -52,6 +52,8 @@ export default function Providers({ children }: { children: ReactNode }) {
       </div>
       <Toaster
         position="top-center"
+        // 노치·상단 고정 헤더(64px)에 가리지 않도록 그 아래에 띄운다
+        containerStyle={{ top: 'calc(var(--safe-area-top) + 72px)', zIndex: 80 }}
         toastOptions={{
           duration: 3000,
           style: {
