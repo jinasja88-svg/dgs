@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ 시스템 스플래시 아이콘: 분홍 배경 위의 흰 로고 (assets/splash-source.html 과 같은 모양) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M108,79h72a29,29 0,0 1,29 29v72a29,29 0,0 1,-29 29h-72a29,29 0,0 1,-29 -29v-72a29,29 0,0 1,29 -29z" />
+    <path
+        android:pathData="M123.5,145.6L138.9,161.1L164.4,128.7"
+        android:strokeColor="#FF385C"
+        android:strokeWidth="8.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFB3C0"
+        android:pathData="M164.4,123.5m-10.2,0a10.2,10.2 0,1 1,20.4 0a10.2,10.2 0,1 1,-20.4 0" />
+</vector>
