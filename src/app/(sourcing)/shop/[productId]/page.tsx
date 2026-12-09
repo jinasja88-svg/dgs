@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, use, useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Minus, Plus, ShoppingCart, ArrowLeft, Heart, ExternalLink, AlertCircle, Star, MessageSquare, Factory, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import Skeleton from '@/components/ui/Skeleton';
+import Modal from '@/components/ui/Modal';
 import { formatPrice, cn } from '@/lib/utils';
 import { addToCart, setBuyNowItem } from '@/lib/cart';
 import { DOMESTIC_SHIPPING_FEE } from '@/lib/shipping';
@@ -706,6 +707,91 @@ interface SiteReview {
   rating: number;
   comment: string | null;
   created_at: string;
+  is_mine?: boolean;
+}
+
+const REPORT_REASONS = ['스팸·광고', '욕설·비방·혐오 표현', '음란·선정적인 내용', '개인정보 노출', '상품과 관련 없는 내용', '기타 부적절한 내용'];
+
+// 딸깍소싱 리뷰(사용자 작성 콘텐츠) 신고·작성자 차단 — App Store 가이드라인 1.2
+function ReviewModerationActions({ review, productId }: { review: SiteReview; productId: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<'report' | 'block' | null>(null);
+  const [reason, setReason] = useState(REPORT_REASONS[0]);
+  const [submitting, setSubmitting] = useState(false);
+
+  if (review.is_mine) return null;
+
+  const open = async (next: 'report' | 'block') => {
+    const { data } = await createClient().auth.getUser();
+    if (!data.user) {
+      toast('로그인 후 이용할 수 있습니다');
+      router.push(`/login?redirect=${encodeURIComponent(`/shop/${productId}`)}`);
+      return;
+    }
+    setMode(next);
+  };
+
+  const submit = async () => {
+    if (!mode) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/sourcing/reviews/${review.id}/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: mode === 'report' ? JSON.stringify({ reason }) : undefined,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || '요청을 처리하지 못했습니다');
+      toast.success(mode === 'report' ? '신고가 접수되었습니다. 운영팀이 24시간 이내에 확인합니다.' : '차단했습니다. 이 사용자의 리뷰가 더 이상 보이지 않습니다.');
+      setMode(null);
+      queryClient.setQueryData<{ reviews: SiteReview[] }>(['product-site-reviews', productId], (prev) =>
+        prev ? { reviews: prev.reviews.filter((r) => r.id !== review.id) } : prev
+      );
+      queryClient.invalidateQueries({ queryKey: ['product-site-reviews'] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '요청을 처리하지 못했습니다');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="ml-auto flex items-center gap-2 text-xs text-text-tertiary">
+        <button type="button" onClick={() => open('report')} className="hover:text-text-primary underline-offset-2 hover:underline">
+          신고
+        </button>
+        <span aria-hidden>·</span>
+        <button type="button" onClick={() => open('block')} className="hover:text-text-primary underline-offset-2 hover:underline">
+          차단
+        </button>
+      </div>
+      <Modal isOpen={mode !== null} onClose={() => setMode(null)} title={mode === 'block' ? '작성자 차단' : '리뷰 신고'} size="sm">
+        {mode === 'report' ? (
+          <div className="space-y-2">
+            <p className="text-sm text-text-secondary mb-3">신고 사유를 선택해 주세요. 신고된 리뷰는 바로 숨겨지고, 운영팀이 24시간 이내에 확인해 조치합니다.</p>
+            {REPORT_REASONS.map((r) => (
+              <label key={r} className="flex items-center gap-2 text-sm text-text-primary py-1">
+                <input type="radio" name={`report-${review.id}`} checked={reason === r} onChange={() => setReason(r)} />
+                {r}
+              </label>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-text-secondary">이 리뷰 작성자를 차단할까요? 차단하면 이 사용자가 작성한 리뷰가 더 이상 보이지 않습니다.</p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setMode(null)} disabled={submitting}>
+            취소
+          </Button>
+          <Button size="sm" onClick={submit} isLoading={submitting}>
+            {mode === 'block' ? '차단하기' : '신고하기'}
+          </Button>
+        </div>
+      </Modal>
+    </>
+  );
 }
 
 function useInView(rootMargin = '200px') {
@@ -933,6 +1019,7 @@ function RatingsSection({ productId }: { productId: string }) {
                     <span className="text-xs text-text-tertiary">
                       {new Date(review.created_at).toLocaleDateString('ko-KR')}
                     </span>
+                    <ReviewModerationActions review={review} productId={productId} />
                   </div>
                   {review.comment && (
                     <p className="text-sm text-text-primary leading-relaxed">{review.comment}</p>

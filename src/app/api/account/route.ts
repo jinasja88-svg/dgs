@@ -56,15 +56,10 @@ export async function DELETE() {
     'sourcing_reviews',
     'coupang_user_costs',
     'user_api_usage_daily',
-    'user_blocks',
   ];
   for (const table of personalTables) {
     const { error } = await admin.from(table).delete().eq('user_id', user.id);
     if (error) console.error(`[account-delete] ${table} 삭제 실패`, error.message);
-  }
-  {
-    const { error } = await admin.from('review_reports').delete().eq('reporter_id', user.id);
-    if (error) console.error('[account-delete] review_reports 삭제 실패', error.message);
   }
 
   const { error: profileError } = await admin

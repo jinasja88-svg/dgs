@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { containsBlockedWord } from '@/lib/content-filter';
 
 // GET /api/sourcing/reviews?order_id=xxx
 export async function GET(request: NextRequest) {
@@ -37,9 +36,6 @@ export async function POST(request: NextRequest) {
 
   if (body.comment && body.comment.length > 500) {
     return NextResponse.json({ error: '리뷰는 500자 이내로 작성해주세요' }, { status: 400 });
-  }
-  if (body.comment && containsBlockedWord(body.comment)) {
-    return NextResponse.json({ error: '욕설·비방 등 부적절한 표현이 포함되어 있어 등록할 수 없습니다' }, { status: 400 });
   }
 
   // 주문 소유권 확인
