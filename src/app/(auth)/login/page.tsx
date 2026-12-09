@@ -28,10 +28,20 @@ function LoginContent() {
   const [showApple, setShowApple] = useState(false);
 
   const canLogin = agreeTerms && agreePrivacy;
+  // 동의 없이 로그인 버튼을 누르면 버튼을 막아두는 대신 무엇을 해야 하는지 알려준다
+  const [consentNudge, setConsentNudge] = useState(false);
+  const setAgreeAll = (checked: boolean) => {
+    setAgreeTerms(checked);
+    setAgreePrivacy(checked);
+  };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canLogin || emailLoading) return;
+    if (emailLoading) return;
+    if (!canLogin) {
+      setConsentNudge(true);
+      return;
+    }
     setEmailLoading(true);
     setEmailError(null);
     try {
@@ -86,6 +96,10 @@ function LoginContent() {
   const errorMessage = hashError || (queryError === 'auth_failed' ? '로그인에 실패했습니다. 다시 시도해주세요.' : null);
 
   const handleOAuth = async (provider: 'google' | 'kakao' | 'apple') => {
+    if (!canLogin) {
+      setConsentNudge(true);
+      return;
+    }
     const scopes = provider === 'kakao' ? { scopes: 'account_email profile_nickname' } : {};
     rememberConsent();
     setOauthLoading(provider);
@@ -136,7 +150,20 @@ function LoginContent() {
           </div>
         )}
 
-        <div className="mb-5 space-y-1">
+        <div
+          className={`mb-5 space-y-1 rounded-[var(--radius-md)] ${
+            consentNudge && !canLogin ? 'p-3 border border-danger bg-danger-5' : ''
+          }`}
+        >
+          <label className="flex items-center gap-2.5 cursor-pointer min-h-11 border-b border-border">
+            <input
+              type="checkbox"
+              checked={canLogin}
+              onChange={(e) => setAgreeAll(e.target.checked)}
+              className="w-5 h-5 flex-shrink-0 accent-[var(--color-primary)] cursor-pointer"
+            />
+            <span className="text-sm font-semibold text-text-primary">약관에 모두 동의합니다</span>
+          </label>
           <label className="flex items-center gap-2.5 cursor-pointer min-h-11">
             <input
               type="checkbox"
@@ -166,14 +193,21 @@ function LoginContent() {
             </span>
           </label>
           {!canLogin && (
-            <p className="text-xs text-text-secondary">약관에 모두 동의하면 로그인 버튼이 활성화됩니다.</p>
+            <p
+              role={consentNudge ? 'alert' : undefined}
+              className={`text-xs ${consentNudge ? 'text-danger font-semibold' : 'text-text-secondary'}`}
+            >
+              {consentNudge
+                ? '약관 동의에 체크한 뒤 로그인 버튼을 다시 눌러주세요.'
+                : '약관에 동의한 뒤 로그인할 수 있습니다.'}
+            </p>
           )}
         </div>
         <div className="space-y-3">
           {showApple && (
             <button
               onClick={() => handleOAuth('apple')}
-              disabled={!canLogin || !!oauthLoading}
+              disabled={!!oauthLoading}
               className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-black rounded-[var(--radius-md)] text-sm font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#ffffff">
@@ -184,7 +218,7 @@ function LoginContent() {
           )}
           <button
             onClick={() => handleOAuth('google')}
-            disabled={!canLogin || !!oauthLoading}
+            disabled={!!oauthLoading}
             className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-border rounded-[var(--radius-md)] hover:bg-surface transition-colors text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -198,7 +232,7 @@ function LoginContent() {
 
           <button
             onClick={() => handleOAuth('kakao')}
-            disabled={!canLogin || !!oauthLoading}
+            disabled={!!oauthLoading}
             className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-[#FEE500] rounded-[var(--radius-md)] hover:bg-[#FDD800] transition-colors text-sm font-medium text-[#191919] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#FEE500]"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#191919">
@@ -245,7 +279,7 @@ function LoginContent() {
             {emailError && <p role="alert" className="text-xs text-danger">{emailError}</p>}
             <button
               type="submit"
-              disabled={!canLogin || emailLoading || !email || !password}
+              disabled={emailLoading || !email || !password}
               className="w-full px-4 py-3 bg-primary text-white rounded-[var(--radius-md)] text-sm font-bold hover:bg-primary-60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {emailLoading ? '로그인 중...' : '이메일로 로그인'}
