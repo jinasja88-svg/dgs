@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const securityHeaders = [
-  // 다른 사이트의 iframe 안에 우리 화면을 넣지 못하게 한다 (클릭재킹 방지)
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+  // 페이지의 Content-Security-Policy 는 요청마다 nonce 가 필요해 src/proxy.ts 에서 붙인다 (src/lib/csp.ts).
+  // 여기서는 proxy 를 거치지 않는 응답까지 포함해 iframe 삽입만 막는다 (클릭재킹 방지).
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },

@@ -6,8 +6,9 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-sm text-center">
         <h1 className="text-2xl font-bold text-text-primary mb-4">비밀번호 재설정</h1>
         <p className="text-sm text-text-tertiary mb-8">
-          소셜 로그인을 사용하므로 별도의 비밀번호 재설정이 필요하지 않습니다.<br />
-          Google 또는 카카오 계정의 비밀번호를 변경해주세요.
+          Google · 카카오로 가입한 계정은 딸깍소싱에 비밀번호가 없습니다.
+          해당 서비스에서 비밀번호를 변경해주세요.<br />
+          이메일 계정의 비밀번호를 잊으셨다면 <Link href="/contact" className="underline">고객센터</Link>로 문의해주세요.
         </p>
         <Link
           href="/login"

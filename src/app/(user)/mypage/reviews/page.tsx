@@ -6,6 +6,8 @@ import toast from 'react-hot-toast';
 import { createClient } from '@/lib/supabase';
 import Breadcrumb from '@/components/ui/Breadcrumb';
 import Skeleton from '@/components/ui/Skeleton';
+import Modal from '@/components/ui/Modal';
+import Button from '@/components/ui/Button';
 import { formatDate } from '@/lib/utils';
 
 interface SourcingReview {
@@ -21,6 +23,7 @@ interface SourcingReview {
 export default function ReviewsPage() {
   const [reviews, setReviews] = useState<SourcingReview[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const supabase = createClient();
 
   useEffect(() => {
@@ -39,7 +42,6 @@ export default function ReviewsPage() {
   }, []);
 
   const handleDelete = async (reviewId: string) => {
-    if (!confirm('리뷰를 삭제하시겠습니까?')) return;
     const { error } = await supabase.from('sourcing_reviews').delete().eq('id', reviewId);
     if (error) {
       toast.error('삭제에 실패했습니다.');
@@ -82,8 +84,10 @@ export default function ReviewsPage() {
                   <p className="text-xs text-text-tertiary mt-2">{formatDate(review.created_at)}</p>
                 </div>
                 <button
-                  onClick={() => handleDelete(review.id)}
-                  className="p-2 text-text-tertiary hover:text-danger transition-colors"
+                  type="button"
+                  aria-label="리뷰 삭제"
+                  onClick={() => setDeleteTarget(review.id)}
+                  className="w-11 h-11 -mr-3 -mt-2 shrink-0 flex items-center justify-center text-text-tertiary hover:text-danger transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -92,6 +96,22 @@ export default function ReviewsPage() {
           ))}
         </div>
       )}
+
+      <Modal isOpen={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="리뷰 삭제" size="sm">
+        <p className="text-sm text-text-secondary mb-5">이 리뷰를 삭제할까요? 삭제한 리뷰는 되돌릴 수 없습니다.</p>
+        <div className="flex gap-2">
+          <Button variant="tertiary" className="flex-1" onClick={() => setDeleteTarget(null)}>취소</Button>
+          <Button
+            className="flex-1"
+            onClick={() => {
+              if (deleteTarget) handleDelete(deleteTarget);
+              setDeleteTarget(null);
+            }}
+          >
+            삭제
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 import './globals.css';
 import Providers from './providers';
 import Header from '@/components/layout/Header';
@@ -27,11 +28,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // CSP nonce 는 요청마다 달라야 하므로 모든 페이지를 요청 시점에 렌더링한다.
+  // 빌드 때 미리 만들어 둔 HTML 에는 nonce 가 없어 스크립트가 전부 차단된다 (src/proxy.ts, src/lib/csp.ts).
+  await connection();
+
   return (
     <html lang="ko">
       <body className="antialiased">

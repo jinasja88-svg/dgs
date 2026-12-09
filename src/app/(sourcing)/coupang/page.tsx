@@ -168,7 +168,7 @@ export default function CoupangPage() {
   // ---- 카테고리 트리 ----
   const { data: treeData } = useQuery<{ tree: CatNode[] }>({
     queryKey: ['coupang-category-tree'],
-    queryFn: () => fetch('/api/coupang/category-tree').then((r) => r.json()),
+    queryFn: () => fetch('/api/coupang/category-tree').then((r) => (r.ok ? r.json() : { tree: [] })),
     staleTime: 10 * 60 * 1000,
   });
 
@@ -224,7 +224,14 @@ export default function CoupangPage() {
       params.set('order', sortAsc ? 'asc' : 'desc');
       params.set('page', String(page));
       params.set('per_page', String(perPage));
-      return fetch(`/api/coupang/products?${params}`).then((r) => r.json());
+      return fetch(`/api/coupang/products?${params}`).then((r) => {
+        if (r.status === 401) {
+          // 세션 만료 — 로그인 후 이 화면으로 돌아온다
+          window.location.assign('/login?redirect=/coupang');
+        }
+        if (!r.ok) throw new Error('쿠팡 상품을 불러오지 못했습니다');
+        return r.json();
+      });
     },
     staleTime: 30 * 1000,
   });

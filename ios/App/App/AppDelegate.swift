@@ -2,19 +2,50 @@ import UIKit
 import Capacitor
 import WebKit
 
-/// 결제 중 카드사·간편결제 앱 스킴(kakaotalk://, ispmobile:// 등)을 웹뷰가 아니라 해당 앱으로 넘긴다.
-/// capacitor.config 의 allowNavigation 이 '*' 라서, 이 처리가 없으면 웹뷰가 스킴을 직접 열려다 실패한다.
+/// 결제 흐름을 위한 웹뷰 이동 정책.
+///
+/// 1) https 결제 호스트(capacitor.config 의 plugins.AppLink.paymentHosts)는 웹뷰 안에서 연다.
+///    목록에 없는 외부 사이트는 Capacitor 기본 동작대로 Safari 에서 열린다.
+/// 2) 카드사·간편결제 앱 스킴(kakaotalk://, ispmobile:// 등)은 해당 앱으로 넘긴다. 단, 지금 웹뷰에
+///    떠 있는 페이지가 우리 사이트나 결제 호스트일 때만 허용한다.
 class AppLinkPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "AppLinkPlugin"
     let jsName = "AppLink"
     let pluginMethods: [CAPPluginMethod] = []
 
     private let webSchemes: Set<String> = ["http", "https", "about", "blob", "data", "javascript", "file", "capacitor"]
+    private var paymentHosts: [String] = []
+
+    override func load() {
+        paymentHosts = (getConfig().getArray("paymentHosts") ?? []).compactMap { ($0 as? String)?.lowercased() }
+    }
+
+    private func isPaymentHost(_ host: String?) -> Bool {
+        guard let host = host?.lowercased() else { return false }
+        return paymentHosts.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
+    private func isAppHost(_ host: String?) -> Bool {
+        guard let host = host?.lowercased(), let appHost = bridge?.config.serverURL.host?.lowercased() else { return false }
+        return host == appHost
+    }
 
     override func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
         guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else { return nil }
-        if webSchemes.contains(scheme) { return nil }
-        UIApplication.shared.open(url, options: [:], completionHandler: nil)
+
+        if scheme == "https", !isAppHost(url.host), isPaymentHost(url.host) {
+            return false // 웹뷰 안에서 연다
+        }
+        if webSchemes.contains(scheme) {
+            return nil // Capacitor 기본 정책에 맡김 (우리 사이트는 웹뷰, 그 밖은 Safari)
+        }
+
+        // 앱 스킴 실행은 우리 사이트·결제 화면에서 시작된 경우에만 허용한다
+        let current = bridge?.webView?.url
+        let trusted = isAppHost(current?.host) || (current?.scheme?.lowercased() == "https" && isPaymentHost(current?.host))
+        if trusted {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
         return true
     }
 }

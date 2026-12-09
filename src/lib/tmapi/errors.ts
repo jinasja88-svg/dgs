@@ -16,6 +16,14 @@ export class TmapiRateLimitError extends TmapiError {
   }
 }
 
+/** 1688에 없는(삭제·비공개) 상품 */
+export class TmapiNotFoundError extends TmapiError {
+  constructor() {
+    super('TMAPI item not found', 404);
+    this.name = 'TmapiNotFoundError';
+  }
+}
+
 export class TmapiAuthError extends TmapiError {
   constructor(statusCode: number) {
     super('TMAPI authentication failed', statusCode);

@@ -1,4 +1,5 @@
 import { TmapiError, TmapiRateLimitError, TmapiAuthError } from './errors';
+import { consumeTmapiBudget } from '@/lib/rate-limit';
 import type {
   TmapiResponse,
   TmapiSearchResult,
@@ -31,6 +32,9 @@ export class TmapiClient {
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       if (attempt > 0) {
         await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt - 1)));
+        // 재시도도 과금되는 호출이다 — 첫 호출은 logApiCall이 차감하고, 재시도분은 여기서 일일 예산에 반영한다
+        await consumeTmapiBudget();
+        console.warn(`[tmapi] retry ${attempt}/${MAX_RETRIES} ${path}: ${lastError?.message ?? 'unknown'}`);
       }
 
       try {

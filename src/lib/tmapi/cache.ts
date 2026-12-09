@@ -50,4 +50,5 @@ export const CACHE_TTL = {
   DESCRIPTION: 24 * 60 * 60 * 1000,  // 24 hours (상세 설명 HTML은 거의 바뀌지 않음)
   IMAGE_SEARCH: 60 * 60 * 1000,      // 1 hour
   RATINGS: 24 * 60 * 60 * 1000,      // 24 hours
+  NOT_FOUND: 60 * 60 * 1000, // 1h — 없는 상품 ID
 } as const;

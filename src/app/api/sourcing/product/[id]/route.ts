@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { CACHE_TTL, mapItemDetailToSourcingProduct, getCachedItemDetail } from '@/lib/tmapi';
+import { CACHE_TTL, mapItemDetailToSourcingProduct, getCachedItemDetail, TmapiNotFoundError } from '@/lib/tmapi';
 import { getExchangeRate } from '@/lib/exchange-rate';
 import { getCached, setCached } from '@/lib/persistent-cache';
 import { translateProducts } from '@/lib/translation';
@@ -37,6 +37,10 @@ export async function GET(
 
     return NextResponse.json(product);
   } catch (err) {
+    // 1688에서 내려간 상품 — 예전 캐시를 보여주면 주문할 수 없는 상품이 살아 있는 것처럼 보인다
+    if (err instanceof TmapiNotFoundError) {
+      return NextResponse.json({ error: '판매가 종료되었거나 찾을 수 없는 상품입니다' }, { status: 404 });
+    }
     // TMAPI 장애·한도 초과 시 만료된 캐시라도 있으면 그것을 보여준다
     const stale = await getCached<SourcingProduct>(cacheKey, { allowStale: true });
     if (stale) return NextResponse.json(stale);

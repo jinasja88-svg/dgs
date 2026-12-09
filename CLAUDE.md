@@ -46,7 +46,7 @@ All product data comes from **TMAPI** (`api.tmapi.io`), a paid third-party REST 
 - **`client.ts`** — `TmapiClient` class: `searchByKeyword`, `searchByImage`, `getItemDetail` (supports `language=ko` for Korean responses). 15s timeout, 2-retry exponential backoff, rate-limit handling.
 - **`types.ts`** — TMAPI raw response types
 - **`mapper.ts`** — Maps TMAPI responses to `SourcingProduct` domain model. Three mappers: `mapSearchItemToSourcingProduct`, `mapItemDetailToSourcingProduct`, `mapImageSearchItemToSourcingProduct`
-- **`cache.ts`** — LRU cache (500 entries), TTL constants: `CACHE_TTL.SEARCH` (6h), `CACHE_TTL.DETAIL` (1h), `CACHE_TTL.DESCRIPTION` (24h), `CACHE_TTL.IMAGE_SEARCH` (1h), `CACHE_TTL.RATINGS` (24h). TMAPI bills per call, so TTLs are long; on upstream failure routes serve the expired row (`getCached(key, { allowStale: true })`).
+- **`cache.ts`** — LRU cache (500 entries), TTL constants: `CACHE_TTL.SEARCH` (6h), `CACHE_TTL.DETAIL` (1h), `CACHE_TTL.DESCRIPTION` (24h), `CACHE_TTL.IMAGE_SEARCH` (1h), `CACHE_TTL.RATINGS` (24h), `CACHE_TTL.NOT_FOUND` (1h). TMAPI bills per call, so TTLs are long; on upstream failure routes serve the expired row (`getCached(key, { allowStale: true })`).
 - **`errors.ts`** — `TmapiError`, `TmapiRateLimitError`, `TmapiAuthError`
 - **`index.ts`** — Singleton `getTmapiClient()` (reads `TMAPI_API_TOKEN`), re-exports `tmapiCache` and `CACHE_TTL`
 
@@ -70,7 +70,7 @@ iOS/Android apps are a Capacitor 8 shell that loads the live site (`server.url` 
 - **`src/lib/native-init.ts`** — runs once in the app: back button, status bar, offline toast, external links → system browser, OAuth deep-link return (`appUrlOpen`), push init.
 - **OAuth in the app** — `login/page.tsx` opens the provider in the system browser (`skipBrowserRedirect`) with `redirectTo: com.naturebalance.ddalkkak://callback`; the listener then loads `/callback?code=...` in the WebView, where the PKCE verifier cookie lives. Apple login button is shown on iOS only.
 - **Push** — `src/lib/native-push.ts` (client registration), `/api/push/register`, `push_tokens` table (service role only), `src/lib/push.ts` (`sendPushToUser`: FCM v1 for Android, direct APNs for iOS). Order-status pushes are sent from `PATCH /api/admin/sourcing-orders/[id]`, which the admin order page uses.
-- **Payment app handoff** — `allowNavigation: ['*']` keeps PG pages in the WebView; the native `AppLinkPlugin` (iOS: `AppDelegate.swift`, Android: `AppLinkPlugin.java`) hands card/easy-pay app schemes to the OS. PortOne gets `appScheme` when native.
+- **Payment navigation** — `allowNavigation` is intentionally empty (hosts listed there also get native-bridge access on Android). The native `AppLinkPlugin` (iOS: `AppDelegate.swift`, Android: `AppLinkPlugin.java`) reads `plugins.AppLink.paymentHosts` (`PAYMENT_HOSTS` in `capacitor.config.ts`, suffix match, https only) and keeps those PG/card/easy-pay hosts in the WebView; every other external site opens in the system browser. It also hands card/easy-pay app schemes to the OS, but only when the page currently in the WebView is our site or a payment host. If a payment page escapes to the browser, add its host to `PAYMENT_HOSTS`, `npx cap sync`, rebuild; `CAPACITOR_ALLOW_ALL_NAVIGATION=true npx cap sync` restores allow-all. PortOne gets `appScheme` when native.
 - **Account deletion** — `DELETE /api/account` (UI in `/mypage/profile`): removes personal data, soft-deletes the auth user, keeps order records (5-year legal retention).
 - Commands: `npm run cap:fallback && npx cap sync`, then `npm run cap:ios` / `npm run cap:android`. Icons: edit `assets/*.svg` → regenerate `assets/icon.png`/`splash.png` → `npx capacitor-assets generate --ios --android`.
 
@@ -117,7 +117,7 @@ const result = await logApiCall('search', () => client.searchByKeyword(params));
 
 ### Proxy / middleware (`src/proxy.ts`)
 
-- `/mypage`, `/checkout`, `/sourcing-orders` → Redirect to `/login` if unauthenticated
+- `/mypage`, `/checkout`, `/sourcing-orders`, `/coupang` → Redirect to `/login` if unauthenticated
 - `/admin/*` → requires `profiles.role = 'admin'` (checked with the service role). Every `/api/admin/*` handler re-checks this itself. `ADMIN_EMAILS` is not used by the code.
 - `/login`, `/signup`, `/reset-password` → Redirect to the safe `redirect` path (or `/mypage`) if already authenticated
 
@@ -127,7 +127,9 @@ const result = await logApiCall('search', () => client.searchByKeyword(params));
 - **`src/lib/usage-quota.ts`** — per-user daily quota for image search and detail generation (atomic `consume_user_quota` RPC).
 - **Order pricing** — `src/lib/sourcing/order-pricing.ts` verifies each order line against the 1688 product: a real `sku_id` is required when the product has SKUs, quantity must meet `min_order`, and the unit price floor comes from `getUnitPrice()` in `src/lib/sourcing/pricing.ts` (SKU price, or quantity tier price when SKU prices are uniform). The product page and cart use the same function, so keep them in sync.
 - **Payments** — `/api/checkout/confirm` and the PortOne webhook reject test-channel payments in production (`isAcceptedPortoneChannel`). Users can cancel only `pending` orders; paid orders go through support. Unpaid orders are resumed from `/sourcing-orders/[id]` via `payForOrder()` in `src/lib/checkout-payment.ts`.
-- **Security headers** are set in `next.config.ts` (`frame-ancestors 'self'`, `nosniff`, HSTS, referrer policy).
+- **Security headers** — static ones in `next.config.ts` (`X-Frame-Options`, `nosniff`, HSTS, referrer policy). The Content-Security-Policy is built per request in `src/proxy.ts` (`src/lib/csp.ts`): `script-src 'nonce-…' 'strict-dynamic'`, so only Next's own scripts and what they load (PortOne SDK, Daum postcode) run. Because the nonce changes per request, the root layout calls `await connection()` and **every page is dynamically rendered** — a statically prerendered page would have no nonce and all its scripts would be blocked. New third-party stylesheets/fonts must be added to `csp.ts`; inline `<script>` tags need the nonce from the `x-nonce`/CSP request header.
+- **Coupang analysis** (`/coupang`, `/api/coupang/*`) requires login.
+- **Missing products** — `getCachedItemDetail` remembers IDs TMAPI reports as nonexistent for 1 h (`tmapi:detail-miss:*`, `TmapiNotFoundError` → 404). TMAPI retries are charged to the daily budget in `TmapiClient.request`.
 
 ### Exchange Rate & Translation
 
