@@ -44,6 +44,11 @@ const config: CapacitorConfig = {
     AppLink: {
       paymentHosts: PAYMENT_HOSTS,
     },
+    // 네이티브 Google / Apple 로그인 (src/lib/native-social-login.ts). 쓰지 않는 SDK는 빌드에서 제외
+    SocialLogin: {
+      providers: { google: true, apple: true, facebook: false, twitter: false },
+      logLevel: 1,
+    },
     SplashScreen: {
       launchAutoHide: true,
       launchShowDuration: 2000,

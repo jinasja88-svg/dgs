@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { isNative, platform } from '@/lib/capacitor';
 import { NATIVE_APP_SCHEME, getSafeRedirectPath } from '@/lib/native-scheme';
+import { nativeLogin } from '@/lib/native-social-login';
 
 const CONSENT_KEY = 'ddalkkak-terms-agreed';
 
@@ -105,6 +106,28 @@ function LoginContent() {
     setOauthLoading(provider);
     // 시스템 브라우저로 넘어갔다가 취소하고 돌아온 경우 버튼이 계속 잠겨 있지 않게 한다
     setTimeout(() => setOauthLoading(null), 8000);
+
+    if (isNative && provider !== 'kakao') {
+      // 앱: 가능하면 브라우저 창 없이 OS 로그인 시트로 인증한다 (native-social-login.ts)
+      const native = await nativeLogin(provider);
+      if (native.status === 'cancelled') {
+        setOauthLoading(null);
+        return;
+      }
+      if (native.status === 'ok') {
+        const { error } = await supabase.auth.signInWithIdToken({
+          provider,
+          token: native.token,
+          nonce: native.nonce,
+        });
+        if (!error) {
+          window.location.assign(redirect);
+          return;
+        }
+        console.warn('[login] signInWithIdToken failed:', error.message);
+      }
+      // 'unavailable' / 'failed' → 아래 시스템 브라우저 방식으로 진행
+    }
 
     if (isNative) {
       // 앱: Google 등은 내장 웹뷰 로그인을 차단하므로 시스템 브라우저에서 인증하고,
