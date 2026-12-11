@@ -17,6 +17,15 @@
   font-display: swap;
 }
 
+/* 헤더 워드마크 전용: Paperlogy ExtraBold에서 "딸깍소싱" 네 글자만 잘라낸 파일 (812B) */
+@font-face {
+  font-family: "Paperlogy Logo";
+  src: url("/fonts/paperlogy-extrabold-logo.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: block;
+}
+
 /* iOS는 16px 미만 입력창에 포커스하면 화면을 확대하고 되돌리지 않는다. 모바일에서는 입력 글자를 16px로 고정.
    (레이어 밖 규칙이라 Tailwind의 text-sm 유틸리티보다 우선한다) */
 @media (max-width: 767px) {

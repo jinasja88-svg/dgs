@@ -76,13 +76,18 @@ export default function Header() {
           <div className="flex items-center justify-between h-16">
             {/* Left: Logo + Nav */}
             <div className="flex items-center gap-1 lg:gap-2">
-              <Link href="/" className="flex items-center gap-2 text-xl font-bold text-primary flex-shrink-0">
-                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <Link href="/" aria-label="딸깍소싱 홈" className="flex items-center gap-2 pl-1 text-primary flex-shrink-0">
+                <svg width="30" height="30" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                   <rect width="28" height="28" rx="8" fill="#ff385c" />
                   <path d="M8 14.5L12.5 19L20 9.5" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                   <circle cx="20" cy="8" r="3" fill="#ff7a90" />
                 </svg>
-                <span className="hidden sm:inline">딸깍소싱</span>
+                <span
+                  className="text-[21px] leading-none tracking-[-0.02em] font-extrabold"
+                  style={{ fontFamily: '"Paperlogy Logo", var(--font-body)' }}
+                >
+                  딸깍소싱
+                </span>
               </Link>
             </div>
 
