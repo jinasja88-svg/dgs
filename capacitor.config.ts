@@ -50,8 +50,11 @@ const config: CapacitorConfig = {
       logLevel: 1,
     },
     SplashScreen: {
+      // 사이트 첫 화면이 그려지면 native-init.ts 가 SplashScreen.hide() 로 내린다.
+      // 자동으로 내려가는 시간은 사이트가 응답하지 않을 때 스플래시에 갇히지 않게 하는 상한.
       launchAutoHide: true,
-      launchShowDuration: 2000,
+      launchShowDuration: 10000,
+      launchFadeOutDuration: 250,
       backgroundColor: '#ff385c',
       showSpinner: false,
     },

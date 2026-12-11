@@ -7,6 +7,15 @@ export async function initNativeApp(): Promise<void> {
   if (!isNative) return;
   document.documentElement.classList.add('native-app');
 
+  // ── 스플래시: 첫 화면이 그려진 뒤에 내린다 (네이티브 설정의 launchShowDuration은 사이트가 안 뜰 때의 상한) ──
+  import('@capacitor/splash-screen')
+    .then(({ SplashScreen }) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        SplashScreen.hide({ fadeOutDuration: 250 }).catch(() => {});
+      }));
+    })
+    .catch(() => {});
+
   const [{ App }, { StatusBar, Style }, { Network }, { Browser }] = await Promise.all([
     import('@capacitor/app'),
     import('@capacitor/status-bar'),
