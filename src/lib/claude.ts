@@ -63,9 +63,13 @@ function keyCooldownFor(error: unknown): number | null {
   return null;
 }
 
+function supportsServerFallback(model: string): boolean {
+  return !model.startsWith('claude-haiku');
+}
+
 /**
  * 사용 가능한 키로 Messages API를 호출한다. 모든 키가 막혔거나 재시도할 수 없는 오류면 null.
- * 거절(refusal)을 피하려고 서버측 fallback을 켠다.
+ * 거절(refusal)을 피하려고 서버측 fallback을 켠다 (지원하는 모델만).
  */
 export async function createClaudeMessage(
   params: Omit<Anthropic.Beta.MessageCreateParamsNonStreaming, 'betas' | 'fallbacks'>,
@@ -74,14 +78,15 @@ export async function createClaudeMessage(
   const now = Date.now();
   const available = getKeyStates().filter((s) => s.disabledUntil <= now);
 
+  // Haiku 는 서버측 fallback 을 지원하지 않아(400) 빼고 보낸다. 거절이면 호출한 쪽이 상위 모델로 다시 묻는다
+  const fallback = supportsServerFallback(params.model)
+    ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
+    : {};
+
   for (const state of available) {
     try {
       return await getClient(state.key).beta.messages.create(
-        {
-          ...params,
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
-        },
+        { ...params, ...fallback },
         options.timeoutMs ? { timeout: options.timeoutMs } : undefined
       );
     } catch (error) {

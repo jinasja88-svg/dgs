@@ -12,14 +12,9 @@ import { consumeDailyBudget } from '@/lib/rate-limit';
 import { sendPushToAdmins } from '@/lib/push';
 import { SUPPORT_AI_GUIDE } from './knowledge';
 import { buildCustomerContext, getFaqText } from './context';
+import { getTierModel, routeSupportMessage } from './router';
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const HISTORY_LIMIT = 30;
-
-function getModel(): string {
-  const configured = process.env.SUPPORT_AI_MODEL?.trim();
-  return configured?.startsWith('claude-') ? configured : DEFAULT_MODEL;
-}
 
 function readLimit(raw: string | undefined, fallback: number): number {
   if (raw == null || raw === '') return fallback;
@@ -177,20 +172,37 @@ export async function runSupportAiReply(conversationId: string): Promise<void> {
   if (faqText) system.push({ type: 'text', text: faqText, cache_control: { type: 'ephemeral' } });
   system.push({ type: 'text', text: customerContext });
 
-  const response = await createClaudeMessage(
-    {
-      model: getModel(),
-      max_tokens: 4000,
-      output_config: {
-        effort: 'low', // 채팅 응답 속도 우선. 판단이 부족하면 medium
-        format: { type: 'json_schema', schema: OUTPUT_SCHEMA },
+  // 메시지마다 Haiku / Sonnet 을 고른다 (router.ts)
+  const route = routeSupportMessage({ text: last.body, history, alreadyEscalated: conv.needs_admin });
+  const ask = async (model: string) => {
+    const startedAt = Date.now();
+    const response = await createClaudeMessage(
+      {
+        model,
+        max_tokens: 4000,
+        output_config: {
+          effort: 'low', // 채팅 응답 속도 우선
+          format: { type: 'json_schema', schema: OUTPUT_SCHEMA },
+        },
+        system,
+        messages,
       },
-      system,
-      messages,
-    },
-    { label: 'support-ai', timeoutMs: 45_000 }
-  );
-  const decision = parseDecision(getClaudeText(response));
+      { label: 'support-ai', timeoutMs: 45_000 }
+    );
+    const result = parseDecision(getClaudeText(response));
+    console.info(
+      `[support-ai] conv=${conversationId} model=${model} route=${route.tier}(${route.reason}) ` +
+        `ok=${!!result} needs_admin=${result?.needs_admin ?? '-'} ${Date.now() - startedAt}ms`
+    );
+    return result;
+  };
+
+  let decision = await ask(route.model);
+  // 빠른 모델이 실패·거절하면 상위 모델로 한 번 더
+  if (!decision && route.tier === 'fast') {
+    const smartModel = getTierModel('smart');
+    if (smartModel !== route.model) decision = await ask(smartModel);
+  }
 
   // 답을 만드는 사이 고객이 또 보냈으면 이 답은 버린다 (새 메시지의 작업이 이어서 답한다)
   const { data: newest } = await admin
