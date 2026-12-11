@@ -11,6 +11,7 @@ import {
   TrendingUp,
   FileText,
   Heart,
+  Inbox,
   ClipboardList,
   ShoppingCart,
   User,
@@ -56,15 +57,19 @@ export function shouldHideMobileTabs(pathname: string): boolean {
   return /^\/shop\/[^/]+$/.test(pathname);
 }
 
+/** 안 본 상담 수 배지를 다는 메뉴 */
+export const ADMIN_CONSULTATIONS_HREF = '/admin/consultations';
+
 export const adminNavItems: NavItem[] = [
   { label: '대시보드', href: '/admin', icon: LayoutDashboard },
   { label: '소싱 주문', href: '/admin/sourcing-orders', icon: Package },
+  { label: '상담 내역', href: ADMIN_CONSULTATIONS_HREF, icon: Inbox },
   { label: '일반 주문', href: '/admin/orders', icon: ShoppingBag },
   { label: '사용자', href: '/admin/users', icon: Users },
-  { label: 'API 모니터', href: '/admin/api-monitor', icon: Activity },
 ];
 
 export const adminSidebarOnlyItems: NavItem[] = [
+  { label: 'API 모니터', href: '/admin/api-monitor', icon: Activity },
   { label: 'CS 관리', href: '/admin/cs', icon: MessageCircle },
   { label: '실시간 상담', href: '/admin/chat', icon: MessagesSquare },
   { label: '정산', href: '/admin/settlement', icon: BarChart3 },

@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { adminNavItems, isActivePath, mobileTabItems, shouldHideMobileTabs, type NavItem } from '@/lib/navigation';
+import { ADMIN_CONSULTATIONS_HREF, adminNavItems, isActivePath, mobileTabItems, shouldHideMobileTabs, type NavItem } from '@/lib/navigation';
 import { getCartCount } from '@/lib/cart';
 import { cn } from '@/lib/utils';
+import { useAdminUnseenCount } from '@/lib/use-admin-unseen';
 
 function isAdminNavActive(pathname: string, href: string): boolean {
   return href === '/admin' ? pathname === '/admin' : isActivePath(pathname, href);
@@ -48,6 +49,7 @@ export default function MobileBottomNav() {
   const isAdmin = pathname.startsWith('/admin');
   const hidden = !isAdmin && shouldHideMobileTabs(pathname);
   const [cartCount, setCartCount] = useState(0);
+  const adminUnseen = useAdminUnseenCount(isAdmin);
 
   useEffect(() => {
     const sync = () => setCartCount(getCartCount());
@@ -86,6 +88,7 @@ export default function MobileBottomNav() {
                 key={item.href}
                 item={item}
                 active={isAdminNavActive(pathname, item.href)}
+                badge={item.href === ADMIN_CONSULTATIONS_HREF ? adminUnseen : undefined}
               />
             ))}
           </div>

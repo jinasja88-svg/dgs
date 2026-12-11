@@ -19,6 +19,8 @@ interface Conversation {
   needs_admin: boolean;
   admin_reason: string | null;
   needs_admin_at: string | null;
+  /** 서버가 계산: 마지막 메시지 이후 관리자가 봤는지 */
+  seen: boolean;
   profile: { name: string | null; email: string | null };
 }
 
@@ -145,7 +147,8 @@ export default function AdminChatPage() {
   };
 
   const isAiPaused = (c: Conversation) => c.ai_paused;
-  const sortedConversations = [...conversations].sort((a, b) => Number(b.needs_admin) - Number(a.needs_admin));
+  // 서버가 안본 대화 → 확인 필요 → 최근 순으로 정렬해 보낸다
+  const sortedConversations = conversations;
 
   const label = (c: Conversation) =>
     c.profile.name || c.profile.email || `사용자 ${c.user_id.slice(0, 8)}`;
@@ -175,7 +178,14 @@ export default function AdminChatPage() {
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-text-primary truncate">{label(c)}</span>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    {!c.seen && selectedId !== c.id && (
+                      <span aria-label="안 봄" className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
+                    )}
+                    <span className={cn('text-sm text-text-primary truncate', !c.seen && selectedId !== c.id ? 'font-bold' : 'font-medium')}>
+                      {label(c)}
+                    </span>
+                  </span>
                   {c.unread_admin > 0 && selectedId !== c.id && (
                     <span className="flex-shrink-0 min-w-5 h-5 px-1.5 bg-primary text-white text-[11px] font-bold rounded-full flex items-center justify-center">
                       {c.unread_admin}

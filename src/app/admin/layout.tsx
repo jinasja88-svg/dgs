@@ -3,11 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { adminNavItems, adminSidebarOnlyItems } from '@/lib/navigation';
+import { ADMIN_CONSULTATIONS_HREF, adminNavItems, adminSidebarOnlyItems } from '@/lib/navigation';
+import { useAdminUnseenCount } from '@/lib/use-admin-unseen';
 import type { ReactNode } from 'react';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const unseen = useAdminUnseenCount(true);
 
   return (
     <div className="flex min-h-[calc(100vh-64px)]">
@@ -29,6 +31,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             >
               <item.icon className="w-4 h-4" />
               {item.label}
+              {item.href === ADMIN_CONSULTATIONS_HREF && unseen > 0 && (
+                <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-primary text-white text-[11px] font-bold flex items-center justify-center">
+                  {unseen > 99 ? '99+' : unseen}
+                </span>
+              )}
             </Link>
           ))}
           <div className="my-2 mx-4 border-t border-border-light" />

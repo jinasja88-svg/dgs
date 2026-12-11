@@ -35,7 +35,7 @@ The `src/app/` directory uses Next.js route groups (parentheses):
 | `(auth)` | `/login`, `/signup`, `/reset-password` |
 | `(checkout)` | `/checkout/success` |
 | `(info)` | `/about`, `/faq`, `/terms`, `/privacy`, `/contact`, `/notices` |
-| `admin` | `/admin`, `/admin/sourcing-orders`, `/admin/orders`, `/admin/users` (+ `/admin/users/[id]` per-account support history), `/admin/api-monitor` |
+| `admin` | `/admin`, `/admin/sourcing-orders`, `/admin/orders`, `/admin/users` (+ `/admin/users/[id]` per-account support history), `/admin/consultations` (all chat consultations, seen/unseen), `/admin/chat`, `/admin/api-monitor` |
 
 Home (`/`) redirects to `/shop`.
 
@@ -81,6 +81,7 @@ The support chat (`SupportChatWidget` → `/api/chat`, admin side `/admin/chat` 
 
 - After a customer message is saved, `/api/chat` runs `runSupportAiReply()` in `after()`. It sends the fixed site guide (`knowledge.ts`), published `cs_faqs`, and that customer's recent orders/returns (`context.ts`, no `admin_note`) and gets JSON `{reply, needs_admin, admin_summary}` back; the reply is stored with `sender = 'ai'`.
 - `needs_admin` (refund/cancel after payment, defects, payment errors, exceptions, requests for a human, anything it can't answer) sets `cs_chat_conversations.needs_admin` and pushes only to admin accounts via `sendPushToAdmins()` (`profiles.role = 'admin'`, their app tokens), linking `/admin/chat?c=<id>`. One push per escalation until an admin replies or clicks 확인 완료.
+- Seen/unseen: `cs_chat_conversations.admin_seen_at` (set when an admin opens or replies to the conversation, or toggles it in `/admin/consultations`); unseen = `last_message_at > admin_seen_at`, so any new customer or AI message makes it unseen again. `/api/admin/chat` returns `seen` per conversation and `summary.unseen`, sorted unseen → needs_admin → latest; the admin nav shows the unseen count (`useAdminUnseenCount`). `last_sender` / `message_count` are kept by the `cs_chat_touch` trigger.
 - An admin reply clears `needs_admin` and pauses the AI in that conversation for 1 h (`ai_paused_until`); admins can also turn AI off per conversation (`ai_enabled`). While AI is off/paused, the first unread customer message pushes admins instead.
 - Claude calls go through `src/lib/claude.ts` (shared with translation): keys `CLAUDE123` → `CLAUDE321` → `ANTHROPIC_API_KEY` with cooldown rotation, server-side refusal fallback (not sent to Haiku, which rejects it). Model per message from `router.ts` (rule-based, no extra call): Haiku 5.5 for general guidance/order status, Sonnet 5.5 for refunds/cancellations, defects, payment or delivery problems, complaints, requests for a human, already-escalated or long/repeated conversations and prompt-injection attempts; a failed Haiku answer is retried on Sonnet. Override with `SUPPORT_AI_FAST_MODEL` / `SUPPORT_AI_SMART_MODEL`, or `SUPPORT_AI_MODEL` to force one model. Each call logs `[support-ai] ... model=... route=...`. Budgets: `SUPPORT_AI_DAILY_LIMIT` (default 500/day site-wide) and `SUPPORT_AI_USER_DAILY_LIMIT` (default 40/day per user); over budget or on failure the customer gets a hand-off message and admins are pushed.
 - The guide must not reveal the fee rate or margin (UI policy in `pricing.ts`). When shipping/return/fee policy changes, update `knowledge.ts` together with the terms page.
