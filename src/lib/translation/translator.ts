@@ -5,7 +5,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import Anthropic from '@anthropic-ai/sdk';
+import { createClaudeMessage, getClaudeText, hasClaudeKeys } from '@/lib/claude';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { getEcommerceGlossaryPrompt } from './lookup';
 
@@ -139,111 +139,31 @@ Rules:
 const KO_TO_ZH_SYSTEM_PROMPT = `Translate Korean shopping search keywords into concise Simplified Chinese keywords for 1688 product search.
 Reply only with the Chinese keywords, no explanation.`;
 
-type KeyState = { key: string; label: string; disabledUntil: number };
-
-let keyStates: KeyState[] | null = null;
-const clients = new Map<string, Anthropic>();
-
-/**
- * 사용 순서: CLAUDE123 → CLAUDE321 → ANTHROPIC_API_KEY.
- * 앞 키가 한도/크레딧 소진으로 막히면 쿨다운 동안 다음 키로 넘어가고, 쿨다운이 끝나면 다시 앞 키부터 사용한다.
- */
-function getKeyStates(): KeyState[] {
-  if (keyStates) return keyStates;
-  const candidates: Array<[string, string | undefined]> = [
-    ['CLAUDE123', process.env.CLAUDE123],
-    ['CLAUDE321', process.env.CLAUDE321],
-    ['ANTHROPIC_API_KEY', process.env.ANTHROPIC_API_KEY],
-  ];
-  const seen = new Set<string>();
-  keyStates = [];
-  for (const [label, key] of candidates) {
-    const trimmed = key?.trim();
-    if (!trimmed || seen.has(trimmed)) continue;
-    seen.add(trimmed);
-    keyStates.push({ key: trimmed, label, disabledUntil: 0 });
-  }
-  return keyStates;
-}
-
-function getClient(key: string): Anthropic {
-  let client = clients.get(key);
-  if (!client) {
-    // 429는 SDK 내부 재시도 대신 즉시 다음 키로 넘기기 위해 재시도 0
-    client = new Anthropic({ apiKey: key, maxRetries: 0, timeout: 30_000 });
-    clients.set(key, client);
-  }
-  return client;
-}
-
-const RATE_LIMIT_COOLDOWN_MS = 60_000;
-const EXHAUSTED_COOLDOWN_MS = 60 * 60_000;
-
-/** 키를 바꿔서 재시도할 가치가 있는 에러면 쿨다운(ms)을, 아니면 null을 반환 */
-function keyCooldownFor(error: unknown): number | null {
-  if (error instanceof Anthropic.RateLimitError) {
-    const retryAfter = Number(error.headers?.get('retry-after'));
-    return Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : RATE_LIMIT_COOLDOWN_MS;
-  }
-  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-    return EXHAUSTED_COOLDOWN_MS;
-  }
-  if (error instanceof Anthropic.APIError) {
-    if (error.status === 402 || error.type === 'billing_error') return EXHAUSTED_COOLDOWN_MS;
-    // 크레딧 부족은 400 invalid_request_error로 오는 경우가 있어 메시지로 보조 판별
-    if (error.status === 400 && /credit balance/i.test(error.message)) return EXHAUSTED_COOLDOWN_MS;
-  }
-  return null;
-}
-
 async function claudeCall(
   systemPrompt: string,
   userContent: string,
   maxTokens = 200,
   options: { direction: TranslationDirection; textItems?: number }
 ): Promise<string | null> {
-  const states = getKeyStates();
-  if (states.length === 0) return null;
+  if (!hasClaudeKeys()) return null;
 
   const model = getModel();
   const source = currentSource();
   const allowed = await reserveTranslationBudget(options.direction, model, options.textItems || 1, source);
   if (!allowed) return null;
 
-  const now = Date.now();
-  const available = states.filter((s) => s.disabledUntil <= now);
-  if (available.length === 0) return null;
-
-  for (const state of available) {
-    try {
-      const response = await getClient(state.key).beta.messages.create({
-        model,
-        // 적응형 thinking을 쓰므로 thinking 토큰 여유분 포함
-        max_tokens: maxTokens + 1024,
-        output_config: { effort: 'low' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
-        messages: [{ role: 'user', content: userContent }],
-      });
-
-      if (response.stop_reason === 'refusal') return null;
-      const text = response.content
-        .map((block) => (block.type === 'text' ? block.text : ''))
-        .join('')
-        .trim();
-      return text || null;
-    } catch (error) {
-      const cooldown = keyCooldownFor(error);
-      if (cooldown === null) {
-        console.error('[translation] Claude call failed:', error instanceof Error ? error.message : error);
-        return null;
-      }
-      state.disabledUntil = Date.now() + cooldown;
-      console.warn(`[translation] ${state.label} unavailable, switching key (cooldown ${Math.round(cooldown / 1000)}s)`);
-    }
-  }
-  return null;
+  const response = await createClaudeMessage(
+    {
+      model,
+      // 적응형 thinking을 쓰므로 thinking 토큰 여유분 포함
+      max_tokens: maxTokens + 1024,
+      output_config: { effort: 'low' },
+      system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }],
+      messages: [{ role: 'user', content: userContent }],
+    },
+    { label: 'translation' }
+  );
+  return getClaudeText(response);
 }
 
 export async function translateZhToKo(text: string): Promise<string> {

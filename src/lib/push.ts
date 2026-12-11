@@ -254,6 +254,22 @@ export async function sendPushToUser(userId: string, msg: PushMessage): Promise<
   }
 }
 
+/**
+ * 관리자(profiles.role = 'admin') 계정으로 로그인된 기기에만 푸시.
+ * 로그아웃하면 그 기기의 토큰이 지워지므로(native-push.ts) 관리자로 로그인한 앱에만 간다.
+ */
+export async function sendPushToAdmins(msg: PushMessage): Promise<{ sent: number }> {
+  try {
+    const { data: admins } = await createAdminClient().from('profiles').select('id').eq('role', 'admin');
+    if (!admins?.length) return { sent: 0 };
+    const results = await Promise.all(admins.map((a) => sendPushToUser(a.id as string, msg)));
+    return { sent: results.reduce((sum, r) => sum + r.sent, 0) };
+  } catch (err) {
+    console.error('[push] 관리자 알림 실패', err);
+    return { sent: 0 };
+  }
+}
+
 /** 주문 상태 변경 시 고객에게 보낼 문구. 알림이 필요 없는 상태는 null */
 export function getOrderStatusPush(status: string, orderNumber: string): Pick<PushMessage, 'title' | 'body'> | null {
   switch (status) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Send, MessagesSquare } from 'lucide-react';
+import { Send, MessagesSquare, Bot, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface Conversation {
@@ -11,13 +11,20 @@ interface Conversation {
   last_message: string | null;
   last_message_at: string | null;
   unread_admin: number;
+  ai_enabled: boolean;
+  ai_paused_until: string | null;
+  /** 서버가 계산: 관리자 응대 후 AI가 쉬는 중 */
+  ai_paused: boolean;
+  needs_admin: boolean;
+  admin_reason: string | null;
+  needs_admin_at: string | null;
   profile: { name: string | null; email: string | null };
 }
 
 interface ChatMessage {
   id: string;
   conversation_id: string;
-  sender: 'user' | 'admin';
+  sender: 'user' | 'admin' | 'ai';
   body: string;
   created_at: string;
 }
@@ -31,6 +38,7 @@ export default function AdminChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = useCallback(() => {
@@ -67,6 +75,12 @@ export default function AdminChatPage() {
     },
     [scrollToBottom]
   );
+
+  // 푸시 알림에서 들어오면 (/admin/chat?c=대화ID) 그 대화를 연다
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get('c');
+    if (c) setSelectedId(c);
+  }, []);
 
   // 대화 목록 폴링
   useEffect(() => {
@@ -109,6 +123,24 @@ export default function AdminChatPage() {
     }
   };
 
+  const updateConversation = async (patch: { ai_enabled?: boolean; resolved?: boolean; resume_ai?: boolean }) => {
+    if (!selectedId || updating) return;
+    setUpdating(true);
+    try {
+      const res = await fetch('/api/admin/chat', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversation_id: selectedId, ...patch }),
+      });
+      if (res.ok) await loadConversations();
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const isAiPaused = (c: Conversation) => c.ai_paused;
+  const sortedConversations = [...conversations].sort((a, b) => Number(b.needs_admin) - Number(a.needs_admin));
+
   const label = (c: Conversation) =>
     c.profile.name || c.profile.email || `사용자 ${c.user_id.slice(0, 8)}`;
   const selectedConversation = conversations.find((c) => c.id === selectedId) ?? null;
@@ -116,7 +148,10 @@ export default function AdminChatPage() {
   return (
     <div>
       <h1 className="text-xl font-bold text-text-primary mb-1">실시간 상담</h1>
-      <p className="text-sm text-text-tertiary mb-5">고객 문의에 실시간으로 응대합니다. (자동 새로고침)</p>
+      <p className="text-sm text-text-tertiary mb-5">
+        AI 상담원이 먼저 답하고, 관리자 판단이 필요한 대화는 위에 &quot;확인 필요&quot;로 올라오며 관리자 앱으로 알림이 갑니다.
+        관리자가 답하면 그 대화의 AI는 1시간 동안 멈춥니다.
+      </p>
 
       <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] gap-4 h-[calc(100vh-220px)] min-h-[420px]">
         {/* 대화 목록 */}
@@ -124,7 +159,7 @@ export default function AdminChatPage() {
           {conversations.length === 0 ? (
             <p className="text-sm text-text-tertiary text-center py-10">아직 문의가 없습니다.</p>
           ) : (
-            conversations.map((c) => (
+            sortedConversations.map((c) => (
               <button
                 key={c.id}
                 onClick={() => { setSelectedId(c.id); setMessages([]); }}
@@ -141,6 +176,16 @@ export default function AdminChatPage() {
                     </span>
                   )}
                 </div>
+                {(c.needs_admin || !c.ai_enabled) && (
+                  <div className="flex gap-1 mt-0.5">
+                    {c.needs_admin && (
+                      <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-600 text-[10px] font-semibold">확인 필요</span>
+                    )}
+                    {!c.ai_enabled && (
+                      <span className="px-1.5 py-0.5 rounded bg-surface-strong text-text-secondary text-[10px] font-semibold">AI 꺼짐</span>
+                    )}
+                  </div>
+                )}
                 <p className="text-[11px] text-text-tertiary truncate">ID: {c.user_id}</p>
                 {c.profile.email && c.profile.name && (
                   <p className="text-[11px] text-text-tertiary truncate">{c.profile.email}</p>
@@ -172,6 +217,37 @@ export default function AdminChatPage() {
                       </p>
                     )}
                   </div>
+                  {selectedConversation && (
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {isAiPaused(selectedConversation) && selectedConversation.ai_enabled && (
+                        <button
+                          type="button"
+                          disabled={updating}
+                          onClick={() => updateConversation({ resume_ai: true })}
+                          className="px-2.5 py-1 text-xs rounded-full border border-border text-text-secondary hover:border-ink"
+                          title="관리자가 답한 뒤 1시간 동안 AI가 쉬고 있습니다"
+                        >
+                          AI 다시 켜기
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={updating}
+                        onClick={() => updateConversation({ ai_enabled: !selectedConversation.ai_enabled })}
+                        className={cn(
+                          'inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-full border transition-colors',
+                          selectedConversation.ai_enabled
+                            ? 'border-primary text-primary hover:bg-primary-5'
+                            : 'border-border text-text-tertiary hover:border-ink'
+                        )}
+                      >
+                        <Bot className="w-3.5 h-3.5" />
+                        {selectedConversation.ai_enabled
+                          ? isAiPaused(selectedConversation) ? 'AI 일시정지' : 'AI 응대 중'
+                          : 'AI 꺼짐'}
+                      </button>
+                    </div>
+                  )}
                   {selectedConversation?.unread_admin ? (
                     <span className="flex-shrink-0 min-w-5 h-5 px-1.5 bg-primary text-white text-[11px] font-bold rounded-full flex items-center justify-center">
                       {selectedConversation.unread_admin}
@@ -179,18 +255,39 @@ export default function AdminChatPage() {
                   ) : null}
                 </div>
               </div>
+              {selectedConversation?.needs_admin && (
+                <div className="flex items-start gap-2 px-4 py-2.5 bg-red-50 border-b border-red-100 flex-shrink-0">
+                  <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                  <p className="flex-1 text-xs text-red-700 whitespace-pre-wrap">
+                    {selectedConversation.admin_reason || '관리자 확인이 필요한 대화입니다.'}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={() => updateConversation({ resolved: true })}
+                    className="flex-shrink-0 px-2 py-0.5 text-xs rounded border border-red-200 text-red-600 hover:bg-white"
+                  >
+                    확인 완료
+                  </button>
+                </div>
+              )}
               <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-2 bg-surface">
                 {messages.length === 0 ? (
                   <p className="text-center text-xs text-text-tertiary py-6">메시지를 불러오는 중...</p>
                 ) : (
                   messages.map((m) => (
-                    <div key={m.id} className={m.sender === 'admin' ? 'flex justify-end' : 'flex justify-start'}>
+                    <div key={m.id} className={m.sender === 'user' ? 'flex justify-start' : 'flex flex-col items-end'}>
+                      {m.sender === 'ai' && (
+                        <span className="mb-0.5 inline-flex items-center gap-1 text-[10px] text-text-tertiary">
+                          <Bot className="w-3 h-3" /> AI 상담원
+                        </span>
+                      )}
                       <div
                         className={cn(
                           'max-w-[70%] px-3 py-2 rounded-[var(--radius-md)] text-sm whitespace-pre-wrap break-words',
-                          m.sender === 'admin'
-                            ? 'bg-primary text-white rounded-br-sm'
-                            : 'bg-surface-strong text-ink rounded-bl-sm'
+                          m.sender === 'admin' && 'bg-primary text-white rounded-br-sm',
+                          m.sender === 'ai' && 'bg-primary-5 text-ink border border-primary/20 rounded-br-sm',
+                          m.sender === 'user' && 'bg-surface-strong text-ink rounded-bl-sm'
                         )}
                       >
                         {m.body}

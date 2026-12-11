@@ -75,6 +75,16 @@ iOS/Android apps are a Capacitor 8 shell that loads the live site (`server.url` 
 - **Account deletion** — `DELETE /api/account` (UI in `/mypage/profile`): removes personal data, soft-deletes the auth user, keeps order records (5-year legal retention).
 - Commands: `npm run cap:fallback && npx cap sync`, then `npm run cap:ios` / `npm run cap:android`. Icons: edit `assets/icon-source.svg` → `assets/icon.png`. Splash: edit `assets/splash-source.html` (full-screen pink, logo, tagline), render it at 2732×2732 with headless Chrome → `assets/splash.png` + `splash-dark.png`. Then `npx @capacitor/assets generate --ios --android --splashBackgroundColor '#ff385c' --splashBackgroundColorDark '#ff385c'`. The Android 12+ system splash uses `drawable/splash_icon.xml` on `#FF385C` (styles.xml).
 
+### 1:1 상담 AI (`src/lib/support-ai/`)
+
+The support chat (`SupportChatWidget` → `/api/chat`, admin side `/admin/chat` → `/api/admin/chat`, tables `cs_chat_conversations` / `cs_chat_messages`) is answered first by Claude.
+
+- After a customer message is saved, `/api/chat` runs `runSupportAiReply()` in `after()`. It sends the fixed site guide (`knowledge.ts`), published `cs_faqs`, and that customer's recent orders/returns (`context.ts`, no `admin_note`) and gets JSON `{reply, needs_admin, admin_summary}` back; the reply is stored with `sender = 'ai'`.
+- `needs_admin` (refund/cancel after payment, defects, payment errors, exceptions, requests for a human, anything it can't answer) sets `cs_chat_conversations.needs_admin` and pushes only to admin accounts via `sendPushToAdmins()` (`profiles.role = 'admin'`, their app tokens), linking `/admin/chat?c=<id>`. One push per escalation until an admin replies or clicks 확인 완료.
+- An admin reply clears `needs_admin` and pauses the AI in that conversation for 1 h (`ai_paused_until`); admins can also turn AI off per conversation (`ai_enabled`). While AI is off/paused, the first unread customer message pushes admins instead.
+- Claude calls go through `src/lib/claude.ts` (shared with translation): keys `CLAUDE123` → `CLAUDE321` → `ANTHROPIC_API_KEY` with cooldown rotation, server-side refusal fallback. Model `SUPPORT_AI_MODEL` (default `claude-opus-5-5`). Budgets: `SUPPORT_AI_DAILY_LIMIT` (default 500/day site-wide) and `SUPPORT_AI_USER_DAILY_LIMIT` (default 40/day per user); over budget or on failure the customer gets a hand-off message and admins are pushed.
+- The guide must not reveal the fee rate or margin (UI policy in `pricing.ts`). When shipping/return/fee policy changes, update `knowledge.ts` together with the terms page.
+
 ### Legacy: Direct MTOP Integration (`src/lib/ali1688/`)
 
 Previously used for direct 1688 MTOP protocol calls via Squid proxy. Now replaced by TMAPI. Retained in case direct access is needed (image upload, product page scraping).
@@ -192,6 +202,7 @@ TRANSLATION_PREWARM_DAILY_LIMIT # Optional — default 1000 prewarm translation 
 TMAPI_DAILY_LIMIT              # Optional — default 2000 TMAPI calls/day across the whole site, -1 unlimited
 NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID / NEXT_PUBLIC_GOOGLE_IOS_CLIENT_ID  # Optional — enable native Google sign-in in the app
 PORTONE_ALLOW_TEST_PAYMENTS    # Optional — 'true' lets test-channel payments confirm orders in production (default: rejected)
+SUPPORT_AI_MODEL / SUPPORT_AI_DAILY_LIMIT / SUPPORT_AI_USER_DAILY_LIMIT  # Optional — support chat AI (defaults claude-opus-5-5, 500, 40)
 CRON_SECRET                    # Bearer secret for /api/admin/translation-prewarm cron/manual trigger
 LLM_PROVIDER                   # huggingface (default) or gemini
 HUGGINGFACE_API_TOKEN          # HF Serverless API token (hf_...)

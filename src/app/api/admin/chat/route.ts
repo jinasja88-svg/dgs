@@ -3,6 +3,9 @@ import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { isAdmin } from '@/lib/auth';
 
+/** 담당자가 답한 뒤 AI가 쉬는 시간 */
+const ADMIN_TAKEOVER_MS = 60 * 60_000;
+
 async function requireAdmin() {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -36,7 +39,7 @@ export async function GET(request: NextRequest) {
 
   const { data: convs, error: cErr } = await admin
     .from('cs_chat_conversations')
-    .select('id, user_id, status, last_message, last_message_at, unread_admin')
+    .select('id, user_id, status, last_message, last_message_at, unread_admin, ai_enabled, ai_paused_until, needs_admin, admin_reason, needs_admin_at')
     .not('last_message', 'is', null)
     .order('last_message_at', { ascending: false });
   if (cErr) return NextResponse.json({ error: cErr.message }, { status: 500 });
@@ -52,8 +55,10 @@ export async function GET(request: NextRequest) {
     for (const p of profiles ?? []) profileMap[p.id] = { name: p.name ?? null, email: p.email ?? null };
   }
 
+  const now = Date.now();
   const conversations = rows.map((r) => ({
     ...r,
+    ai_paused: !!r.ai_paused_until && Date.parse(r.ai_paused_until) > now,
     profile: profileMap[r.user_id] ?? { name: null, email: null },
   }));
 
@@ -85,5 +90,53 @@ export async function POST(request: NextRequest) {
     .single();
   if (iErr) return NextResponse.json({ error: iErr.message }, { status: 500 });
 
+  // 담당자가 답했으니 확인 필요 표시를 내리고, 대화가 이어지는 동안 AI가 끼어들지 않게 잠시 멈춘다
+  await admin
+    .from('cs_chat_conversations')
+    .update({
+      needs_admin: false,
+      admin_reason: null,
+      ai_paused_until: new Date(Date.now() + ADMIN_TAKEOVER_MS).toISOString(),
+    })
+    .eq('id', conversationId);
+
   return NextResponse.json(data, { status: 201 });
+}
+
+// PATCH { conversation_id, ai_enabled?, resolved?, resume_ai? }
+// ai_enabled: 이 대화방의 AI 응대 켜기/끄기, resolved: 확인 필요 표시 해제, resume_ai: 담당자 응대 후 멈춘 AI를 바로 재개
+export async function PATCH(request: NextRequest) {
+  const { error } = await requireAdmin();
+  if (error) return error;
+
+  let body: { conversation_id?: string; ai_enabled?: boolean; resolved?: boolean; resume_ai?: boolean };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: '잘못된 요청입니다' }, { status: 400 });
+  }
+  if (!body.conversation_id) {
+    return NextResponse.json({ error: '대화를 확인해주세요' }, { status: 400 });
+  }
+
+  const update: Record<string, unknown> = {};
+  if (typeof body.ai_enabled === 'boolean') update.ai_enabled = body.ai_enabled;
+  if (body.resolved) {
+    update.needs_admin = false;
+    update.admin_reason = null;
+  }
+  if (body.resume_ai) update.ai_paused_until = null;
+  if (!Object.keys(update).length) {
+    return NextResponse.json({ error: '변경할 내용이 없습니다' }, { status: 400 });
+  }
+
+  const { data, error: uErr } = await createAdminClient()
+    .from('cs_chat_conversations')
+    .update(update)
+    .eq('id', body.conversation_id)
+    .select('id, ai_enabled, ai_paused_until, needs_admin, admin_reason')
+    .single();
+  if (uErr) return NextResponse.json({ error: uErr.message }, { status: 500 });
+
+  return NextResponse.json(data);
 }

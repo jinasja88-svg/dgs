@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Headphones, X, Send } from 'lucide-react';
+import { Headphones, X, Send, Bot } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { SUPPORT_CHAT_OPEN_EVENT } from '@/lib/support-chat';
 import type { User } from '@supabase/supabase-js';
@@ -11,13 +11,17 @@ import type { User } from '@supabase/supabase-js';
 interface ChatMessage {
   id: string;
   conversation_id: string;
-  sender: 'user' | 'admin';
+  sender: 'user' | 'admin' | 'ai';
   body: string;
   created_at: string;
 }
 
+/** AI 답변을 기다리며 "답변 작성 중"을 보여주는 최대 시간 */
+const AI_TYPING_TIMEOUT_MS = 60_000;
+
 /**
  * 자체 실시간 고객센터 채팅 위젯 (전역 플로팅).
+ * AI 상담원이 먼저 답하고(src/lib/support-ai), 관리자 판단이 필요한 건은 담당자가 이어서 답한다.
  * Supabase Realtime 으로 관리자 답변을 실시간 수신. 로그인 사용자 전용
  * (비로그인 시 로그인 안내 → /contact 폼 폴백 가능).
  */
@@ -31,6 +35,8 @@ export default function SupportChatWidget() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [aiActive, setAiActive] = useState(false);
+  const [awaitingSince, setAwaitingSince] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const supabaseRef = useRef(createClient());
 
@@ -77,6 +83,7 @@ export default function SupportChatWidget() {
 
         const nextMessages = (data.messages as ChatMessage[]) ?? [];
         setConversationId(data.conversation_id ?? null);
+        setAiActive(data.ai_active === true);
         setMessages((prev) => {
           const prevLast = prev.at(-1)?.id;
           const nextLast = nextMessages.at(-1)?.id;
@@ -135,6 +142,22 @@ export default function SupportChatWidget() {
     return () => clearInterval(t);
   }, [open, user, conversationId, loadChat]);
 
+  // 상담원(AI·담당자) 답이 도착하거나 오래 걸리면 "답변 작성 중"을 내린다
+  const lastSender = messages.at(-1)?.sender;
+  useEffect(() => {
+    if (awaitingSince === null) return;
+    if (lastSender && lastSender !== 'user') {
+      setAwaitingSince(null);
+      return;
+    }
+    const t = setTimeout(() => setAwaitingSince(null), AI_TYPING_TIMEOUT_MS - (Date.now() - awaitingSince));
+    return () => clearTimeout(t);
+  }, [awaitingSince, lastSender]);
+  const showTyping = awaitingSince !== null && lastSender === 'user';
+  useEffect(() => {
+    if (showTyping) scrollToBottom();
+  }, [showTyping, scrollToBottom]);
+
   const handleSend = async () => {
     const body = input.trim();
     if (!body || !user || sending) return;
@@ -151,6 +174,7 @@ export default function SupportChatWidget() {
       if (!res.ok) throw new Error(data.error || '메시지를 보내지 못했습니다');
 
       const message = data.message as ChatMessage;
+      if (data.ai_active) setAwaitingSince(Date.now());
       setConversationId(data.conversation_id ?? message.conversation_id);
       setMessages((prev) => (prev.some((x) => x.id === message.id) ? prev : [...prev, message]));
       scrollToBottom();
@@ -210,7 +234,9 @@ export default function SupportChatWidget() {
                 {messages.length === 0 ? (
                   <div className="py-6 text-center">
                     <p className="text-xs text-muted">
-                      무엇을 도와드릴까요? 메시지를 남겨주시면 순차적으로 답변드립니다.
+                      {aiActive
+                        ? '무엇을 도와드릴까요? AI 상담원이 바로 답변드리고, 확인이 필요한 내용은 담당자가 이어서 안내드려요.'
+                        : '무엇을 도와드릴까요? 메시지를 남겨주시면 순차적으로 답변드립니다.'}
                     </p>
                     {errorMessage && (
                       <p className="mt-2 text-xs text-error">{errorMessage}</p>
@@ -218,11 +244,22 @@ export default function SupportChatWidget() {
                   </div>
                 ) : (
                   <>
-                    {messages.map((m) => (
+                    {messages.map((m, i) => (
                       <div
                         key={m.id}
-                        className={m.sender === 'user' ? 'flex justify-end' : 'flex justify-start'}
+                        className={m.sender === 'user' ? 'flex justify-end' : 'flex flex-col items-start'}
                       >
+                        {m.sender !== 'user' && messages[i - 1]?.sender !== m.sender && (
+                          <span className="mb-0.5 ml-1 inline-flex items-center gap-1 text-[11px] text-muted">
+                            {m.sender === 'ai' ? (
+                              <>
+                                <Bot className="w-3 h-3" /> AI 상담원
+                              </>
+                            ) : (
+                              '담당자'
+                            )}
+                          </span>
+                        )}
                         <div
                           className={
                             'max-w-[78%] px-3 py-2 rounded-[var(--radius-md)] text-sm whitespace-pre-wrap break-words ' +
@@ -235,6 +272,19 @@ export default function SupportChatWidget() {
                         </div>
                       </div>
                     ))}
+                    {showTyping && (
+                      <div className="flex justify-start" aria-live="polite">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius-md)] rounded-bl-sm bg-surface-strong text-xs text-muted">
+                          <Bot className="w-3.5 h-3.5" />
+                          답변을 작성하고 있어요
+                          <span className="inline-flex gap-0.5">
+                            <span className="w-1 h-1 rounded-full bg-muted animate-bounce [animation-delay:-0.2s]" />
+                            <span className="w-1 h-1 rounded-full bg-muted animate-bounce [animation-delay:-0.1s]" />
+                            <span className="w-1 h-1 rounded-full bg-muted animate-bounce" />
+                          </span>
+                        </div>
+                      </div>
+                    )}
                     {errorMessage && (
                       <p className="text-center text-xs text-error">{errorMessage}</p>
                     )}
