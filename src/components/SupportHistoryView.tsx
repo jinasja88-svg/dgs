@@ -49,7 +49,7 @@ export default function SupportHistoryView({ data, mode }: { data: SupportHistor
 
   return (
     <div>
-      <div role="tablist" className="flex gap-1 border-b border-border mb-5 overflow-x-auto">
+      <div role="tablist" className="flex gap-1 border-b border-border mb-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
         {tabs.map((t) => (
           <button
             key={t.key}
