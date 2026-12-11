@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Headphones, X, Send, Bot } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
-import { SUPPORT_CHAT_OPEN_EVENT } from '@/lib/support-chat';
+import { SUPPORT_CHAT_OPEN_EVENT, mergeChatMessages } from '@/lib/support-chat';
 import type { User } from '@supabase/supabase-js';
 
 interface ChatMessage {
@@ -82,14 +82,16 @@ export default function SupportChatWidget() {
         if (!res.ok) throw new Error(data.error || '채팅을 불러오지 못했습니다');
 
         const nextMessages = (data.messages as ChatMessage[]) ?? [];
-        setConversationId(data.conversation_id ?? null);
+        const convId = (data.conversation_id as string | null) ?? null;
+        setConversationId(convId);
         setAiActive(data.ai_active === true);
+        // 덮어쓰지 않고 합친다: 이 응답보다 먼저 실시간으로 받은 메시지가 사라졌다 다시 나타나지 않도록
         setMessages((prev) => {
-          const prevLast = prev.at(-1)?.id;
-          const nextLast = nextMessages.at(-1)?.id;
-          if (prev.length === nextMessages.length && prevLast === nextLast) return prev;
-          if (scroll || prev.length !== nextMessages.length) scrollToBottom();
-          return nextMessages;
+          const base = prev.length > 0 && prev[0].conversation_id !== convId ? [] : prev;
+          const merged = mergeChatMessages(base, nextMessages);
+          if (merged !== prev) scrollToBottom();
+          else if (scroll) scrollToBottom();
+          return merged;
         });
         setErrorMessage('');
         return (data.conversation_id as string | null) ?? null;
@@ -120,7 +122,7 @@ export default function SupportChatWidget() {
           { event: 'INSERT', schema: 'public', table: 'cs_chat_messages', filter: `conversation_id=eq.${convId}` },
           (payload) => {
             const m = payload.new as ChatMessage;
-            setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+            setMessages((prev) => mergeChatMessages(prev, [m]));
             scrollToBottom();
           }
         )
@@ -176,7 +178,7 @@ export default function SupportChatWidget() {
       const message = data.message as ChatMessage;
       if (data.ai_active) setAwaitingSince(Date.now());
       setConversationId(data.conversation_id ?? message.conversation_id);
-      setMessages((prev) => (prev.some((x) => x.id === message.id) ? prev : [...prev, message]));
+      setMessages((prev) => mergeChatMessages(prev, [message]));
       scrollToBottom();
     } catch (err) {
       setInput(body);

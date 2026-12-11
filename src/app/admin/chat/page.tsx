@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Send, MessagesSquare, Bot, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { mergeChatMessages } from '@/lib/support-chat';
 
 interface Conversation {
   id: string;
@@ -40,6 +41,10 @@ export default function AdminChatPage() {
   const [sending, setSending] = useState(false);
   const [updating, setUpdating] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const selectedRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
 
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
@@ -63,13 +68,14 @@ export default function AdminChatPage() {
         const res = await fetch(`/api/admin/chat?conversation_id=${convId}`, { cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
+        // 그사이 다른 대화를 골랐으면 늦게 온 응답은 버린다 (이전 대화 메시지가 잠깐 보이는 것 방지)
+        if (selectedRef.current !== convId) return;
+        const next = ((data.messages as ChatMessage[]) ?? []).filter((m) => m.conversation_id === convId);
         setMessages((prev) => {
-          const next = (data.messages as ChatMessage[]) ?? [];
-          if (prev.length !== next.length) {
-            if (scroll || next.length > prev.length) scrollToBottom();
-            return next;
-          }
-          return prev;
+          const base = prev.length > 0 && prev[0].conversation_id !== convId ? [] : prev;
+          const merged = mergeChatMessages(base, next);
+          if (merged !== prev || scroll) scrollToBottom();
+          return merged;
         });
       } catch {}
     },
@@ -110,7 +116,7 @@ export default function AdminChatPage() {
       });
       if (res.ok) {
         const m = (await res.json()) as ChatMessage;
-        setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+        if (selectedRef.current === m.conversation_id) setMessages((prev) => mergeChatMessages(prev, [m]));
         scrollToBottom();
         loadConversations();
       } else {
