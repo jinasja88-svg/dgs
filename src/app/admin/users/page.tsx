@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase';
 import { formatDate, getPlanLabel } from '@/lib/utils';
 import Badge from '@/components/ui/Badge';
@@ -37,6 +38,7 @@ export default function AdminUsersPage() {
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">이름</th>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">플랜</th>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">가입일</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">상담·문의</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
@@ -50,6 +52,11 @@ export default function AdminUsersPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-text-tertiary">{formatDate(user.created_at)}</td>
+                    <td className="px-4 py-3">
+                      <Link href={`/admin/users/${user.id}`} className="text-primary-active hover:underline whitespace-nowrap">
+                        이력 보기
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>

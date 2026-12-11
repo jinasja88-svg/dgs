@@ -31,11 +31,11 @@ The `src/app/` directory uses Next.js route groups (parentheses):
 | Group | Routes |
 |-------|--------|
 | `(sourcing)` | `/shop`, `/shop/[productId]`, `/cart`, `/sourcing-orders`, `/wishlist`, `/detail-generator` |
-| `(user)` | `/mypage`, `/mypage/profile`, `/mypage/addresses`, `/mypage/orders`, `/mypage/reviews` |
+| `(user)` | `/mypage`, `/mypage/profile`, `/mypage/addresses`, `/mypage/orders`, `/mypage/reviews`, `/mypage/support-history` (chat + 1:1 inquiries + returns, `/api/cs/history`) |
 | `(auth)` | `/login`, `/signup`, `/reset-password` |
 | `(checkout)` | `/checkout/success` |
 | `(info)` | `/about`, `/faq`, `/terms`, `/privacy`, `/contact`, `/notices` |
-| `admin` | `/admin`, `/admin/sourcing-orders`, `/admin/orders`, `/admin/users`, `/admin/api-monitor` |
+| `admin` | `/admin`, `/admin/sourcing-orders`, `/admin/orders`, `/admin/users` (+ `/admin/users/[id]` per-account support history), `/admin/api-monitor` |
 
 Home (`/`) redirects to `/shop`.
 

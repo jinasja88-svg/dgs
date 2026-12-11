@@ -134,6 +134,7 @@ export default function MyPage() {
           { label: '주문 내역', href: '/sourcing-orders' },
           { label: '배송지 관리', href: '/mypage/addresses' },
           { label: '리뷰 관리', href: '/mypage/reviews' },
+          { label: '상담·문의 내역', href: '/mypage/support-history' },
           { label: '1:1 문의', href: '/mypage/inquiries' },
           { label: '반품/교환', href: '/mypage/returns' },
           { label: '프로필 설정 · 회원 탈퇴', href: '/mypage/profile' },
