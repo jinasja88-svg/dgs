@@ -182,7 +182,7 @@ export async function runSupportAiReply(conversationId: string): Promise<void> {
       model: getModel(),
       max_tokens: 4000,
       output_config: {
-        effort: 'medium',
+        effort: 'low', // 채팅 응답 속도 우선. 판단이 부족하면 medium
         format: { type: 'json_schema', schema: OUTPUT_SCHEMA },
       },
       system,
