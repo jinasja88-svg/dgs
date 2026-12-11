@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Eye, EyeOff, AlertTriangle, Bot } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { announceAdminUnseen } from '@/lib/use-admin-unseen';
 
 interface ConversationRow {
   id: string;
@@ -64,7 +65,10 @@ export default function AdminConsultationsPage() {
       if (!res.ok) return;
       const data = await res.json();
       setRows(data.conversations ?? []);
-      if (data.summary) setSummary(data.summary);
+      if (data.summary) {
+        setSummary(data.summary);
+        announceAdminUnseen(data.summary.unseen);
+      }
     } catch {
     } finally {
       setLoaded(true);

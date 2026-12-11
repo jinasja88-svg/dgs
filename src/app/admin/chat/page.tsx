@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Send, MessagesSquare, Bot, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { announceAdminUnseen } from '@/lib/use-admin-unseen';
 import { mergeChatMessages } from '@/lib/support-chat';
 
 interface Conversation {
@@ -61,6 +62,7 @@ export default function AdminChatPage() {
       if (!res.ok) return;
       const data = await res.json();
       setConversations(data.conversations ?? []);
+      if (data.summary) announceAdminUnseen(data.summary.unseen);
     } catch {}
   }, []);
 
