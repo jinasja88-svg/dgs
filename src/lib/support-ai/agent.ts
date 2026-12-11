@@ -13,7 +13,7 @@ import { sendPushToAdmins } from '@/lib/push';
 import { SUPPORT_AI_GUIDE } from './knowledge';
 import { buildCustomerContext, getFaqText } from './context';
 
-const DEFAULT_MODEL = 'claude-opus-5-5';
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const HISTORY_LIMIT = 30;
 
 function getModel(): string {
