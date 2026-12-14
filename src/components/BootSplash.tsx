@@ -58,6 +58,8 @@ async function hideNativeSplash(): Promise<void> {
     await SplashScreen.hide({ fadeOutDuration: 0 });
 
     if (android && el) {
+      // 시스템 스플래시는 hide() 뒤에도 짧게 페이드아웃한다. 아이콘이 다 사라진 뒤(같은 자리에 겹쳐 있으니 티가 안 난다) 올린다.
+      await new Promise((r) => setTimeout(r, 380));
       await nextFrame();
       if (logo) {
         logo.style.transition = '';
