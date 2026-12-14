@@ -367,20 +367,39 @@ html.boot-splash-on .boot-splash.leaving {
   background: #fff;
   animation: bs-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-/* Android 12+ 시스템 스플래시는 아이콘만 가운데에 보여 준다. BootSplash 가 로고를 그 자리·크기에 겹쳐 두었다가
-   스플래시를 걷은 뒤 .bs-entered 를 붙이면 로고는 제자리로 올라가고 글자·진행 막대가 떠오른다 (바탕색은 같다). */
+/* Android 12+ 시스템 스플래시는 흰 카드(130dp, res/drawable/splash_icon.xml)만 화면 가운데에 보여 준다.
+   오버레이도 로고를 그 자리·크기에 그대로 두어 시스템 스플래시가 언제 어떻게 사라지든 화면이 같고,
+   BootSplash 가 .bs-entered 를 붙이면 아래로 이름·문구·진행 막대가 떠오른다 (바탕색은 같다). */
+html.native-android .bs-hero {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  transform: translateY(-65px);
+}
 html.native-android .bs-logo {
-  transition: transform 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  width: 130px;
+  height: 130px;
+  border-radius: 29px;
+  box-shadow: none;
+}
+html.native-android .bs-logo svg { width: 95px; height: 95px; }
+html.native-android .bs-name { margin-top: 26px; font-size: 40px; letter-spacing: -0.5px; }
+html.native-android .bs-tag { margin-top: 14px; font-size: 17px; letter-spacing: -0.2px; }
+html.native-android .bs-progress {
+  top: calc(100% + 30px);
+  width: 92px;
+  height: 2.5px;
+  margin-left: -46px;
 }
 html.native-android .boot-splash .bs-name,
 html.native-android .boot-splash .bs-tag,
 html.native-android .boot-splash .bs-progress {
   opacity: 0;
   animation: none;
-  transition: opacity 320ms ease-out 140ms;
+  transition: opacity 320ms ease-out;
 }
 html.native-android .boot-splash.bs-entered .bs-name,
-html.native-android .boot-splash.bs-entered .bs-tag,
 html.native-android .boot-splash.bs-entered .bs-progress {
   opacity: 1;
 }
