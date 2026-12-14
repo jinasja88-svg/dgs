@@ -16,6 +16,7 @@ import {
 import { openPostcodeSearch } from '@/lib/daum-postcode';
 import { payForOrder, getOrderAmount, getOrderName, type PayableOrder } from '@/lib/checkout-payment';
 import Button from '@/components/ui/Button';
+import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE, ORDERS_PAUSED_TITLE } from '@/lib/ordering';
 import type { SourcingCartItem, BusinessInfo } from '@/types';
 
 interface SavedAddress {
@@ -380,6 +381,17 @@ export default function CheckoutPage() {
       setSubmitting(false);
     }
   };
+
+  if (ORDERS_PAUSED) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-20 text-center">
+        <ShieldCheck className="w-12 h-12 text-muted-soft mx-auto mb-4" />
+        <h1 className="text-lg font-semibold text-ink mb-2">{ORDERS_PAUSED_TITLE}</h1>
+        <p className="text-sm text-body leading-relaxed mb-6">{ORDERS_PAUSED_MESSAGE}</p>
+        <Link href="/shop" className="text-primary hover:underline text-sm">상품 둘러보기</Link>
+      </div>
+    );
+  }
 
   if (loaded && items.length === 0) {
     return (

@@ -16,6 +16,7 @@ import OrderItemImage from '@/components/sourcing/OrderItemImage';
 import { payForOrder, getOrderAmount, getOrderName, type PayMethod } from '@/lib/checkout-payment';
 import { createClient } from '@/lib/supabase';
 import type { SourcingOrder, SourcingOrderStatus, SourcingReview } from '@/types';
+import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE } from '@/lib/ordering';
 
 const STATUS_FLOW: SourcingOrderStatus[] = ['pending', 'paid', 'purchasing', 'shipping', 'delivered'];
 
@@ -143,6 +144,7 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
 
   // 결제 대기 주문을 저장된 정보 그대로 다시 결제한다 (새 주문을 만들지 않는다)
   const handlePay = async () => {
+    if (ORDERS_PAUSED) return;
     if (!order) return;
     setPaying(true);
     try {
@@ -267,8 +269,11 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
                 </button>
               ))}
             </div>
-            <Button className="w-full" size="lg" onClick={handlePay} isLoading={paying}>
-              {formatPrice(getOrderAmount(order))} 결제하기
+            {ORDERS_PAUSED && (
+              <p className="text-xs text-text-secondary mb-2 leading-relaxed">{ORDERS_PAUSED_MESSAGE}</p>
+            )}
+            <Button className="w-full" size="lg" onClick={handlePay} isLoading={paying} disabled={ORDERS_PAUSED}>
+              {ORDERS_PAUSED ? '주문 준비 중' : `${formatPrice(getOrderAmount(order))} 결제하기`}
             </Button>
             <button
               type="button"

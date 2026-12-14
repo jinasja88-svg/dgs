@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/utils';
 import { DOMESTIC_SHIPPING_FEE } from '@/lib/shipping';
 import Button from '@/components/ui/Button';
 import type { SourcingCartItem } from '@/types';
+import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE, ORDERS_PAUSED_TITLE } from '@/lib/ordering';
 
 const SHIPPING_FEE = DOMESTIC_SHIPPING_FEE;
 
@@ -83,7 +84,7 @@ export default function CartPage() {
 
   // 주문 생성은 결제 단계(/checkout)에서 사업자정보·약관 검증 후 처리
   const handleCheckout = () => {
-    if (items.length === 0) return;
+    if (items.length === 0 || ORDERS_PAUSED) return;
     router.push('/checkout');
   };
 
@@ -246,11 +247,18 @@ export default function CartPage() {
                 제주·도서산간은 결제 단계에서 +3,000원이 적용됩니다. 소싱 주문은 사업자 회원 전용입니다.
               </p>
             </div>
+            {ORDERS_PAUSED && (
+              <div role="status" className="mb-3 rounded-[var(--radius-sm)] border border-warning/30 bg-warning-5 px-3 py-2.5">
+                <p className="text-sm font-semibold text-ink">{ORDERS_PAUSED_TITLE}</p>
+                <p className="text-xs text-body mt-0.5 leading-relaxed">{ORDERS_PAUSED_MESSAGE}</p>
+              </div>
+            )}
             <Button
               className="w-full"
               onClick={handleCheckout}
+              disabled={ORDERS_PAUSED}
             >
-              주문하기
+              {ORDERS_PAUSED ? '주문 준비 중' : '주문하기'}
             </Button>
             <Link href="/shop" className="block text-center text-xs text-muted hover:text-ink mt-3 transition-colors">
               쇼핑 계속하기

@@ -5,6 +5,7 @@ import { generateOrderNumber } from '@/lib/utils';
 import { getDomesticShippingFee } from '@/lib/shipping';
 import { verifyOrderItemPrices, OrderPriceError } from '@/lib/sourcing/order-pricing';
 import { isValidProductId } from '@/lib/sourcing/product-id';
+import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE } from '@/lib/ordering';
 import type { BusinessInfo } from '@/types';
 
 const MAX_ORDER_ITEMS = 50; // 장바구니 최대 종수와 동일
@@ -41,6 +42,10 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  if (ORDERS_PAUSED) {
+    return NextResponse.json({ error: ORDERS_PAUSED_MESSAGE, code: 'ORDERS_PAUSED' }, { status: 403 });
+  }
+
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
 

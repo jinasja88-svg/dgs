@@ -15,6 +15,7 @@ import { DOMESTIC_SHIPPING_FEE } from '@/lib/shipping';
 import { getTierForQuantity, getUnitPrice } from '@/lib/sourcing/pricing';
 import { addRecentlyViewed } from '@/lib/recently-viewed';
 import { createClient } from '@/lib/supabase';
+import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE, ORDERS_PAUSED_TITLE } from '@/lib/ordering';
 import type { SourcingProduct } from '@/types';
 
 const WISHLIST_KEY = 'ddalkkak-wishlist';
@@ -264,6 +265,10 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
   };
 
   const handleOrder = () => {
+    if (ORDERS_PAUSED) {
+      toast(ORDERS_PAUSED_TITLE);
+      return;
+    }
     if (!ensureReadyToPurchase()) return;
 
     setIsOrdering(true);
@@ -613,14 +618,20 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
                 <Heart className={cn('w-5 h-5', isWishlisted && 'fill-current')} />
               </button>
             </div>
+            {ORDERS_PAUSED && (
+              <div role="status" className="mb-3 rounded-[var(--radius-sm)] border border-warning/30 bg-warning-5 px-3 py-2.5">
+                <p className="text-sm font-semibold text-ink">{ORDERS_PAUSED_TITLE}</p>
+                <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">{ORDERS_PAUSED_MESSAGE}</p>
+              </div>
+            )}
             <Button
               onClick={handleOrder}
               isLoading={isOrdering}
-              disabled={!canPurchase}
+              disabled={!canPurchase || ORDERS_PAUSED}
               size="lg"
               className="w-full"
             >
-              {isLoading ? '옵션 불러오는 중…' : '소싱 주문하기'}
+              {ORDERS_PAUSED ? '주문 준비 중' : isLoading ? '옵션 불러오는 중…' : '소싱 주문하기'}
             </Button>
           </div>
         </div>
@@ -639,14 +650,14 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
       <MobileActionBarSpacer />
       <div className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white border-t border-border px-3 pt-2 pb-[calc(0.5rem+var(--safe-area-bottom))] min-h-16 flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-text-secondary leading-tight">지금 결제 · 국제운송비 별도</p>
+          <p className="text-[11px] text-text-secondary leading-tight">{ORDERS_PAUSED ? '배송 준비 중 · 아직 주문 불가' : '지금 결제 · 국제운송비 별도'}</p>
           <p className="text-base font-bold text-primary-active leading-tight truncate">{formatPrice(totalPrice)}</p>
         </div>
         <Button variant="secondary" onClick={handleAddToCart} disabled={!canPurchase} aria-label="장바구니 담기" className="flex-shrink-0 px-3">
           <ShoppingCart className="w-5 h-5" />
         </Button>
-        <Button onClick={handleOrder} isLoading={isOrdering} disabled={!canPurchase} className="flex-shrink-0">
-          {isLoading ? '불러오는 중…' : '소싱 주문하기'}
+        <Button onClick={handleOrder} isLoading={isOrdering} disabled={!canPurchase || ORDERS_PAUSED} className="flex-shrink-0">
+          {ORDERS_PAUSED ? '주문 준비 중' : isLoading ? '불러오는 중…' : '소싱 주문하기'}
         </Button>
       </div>
     </div>
