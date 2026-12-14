@@ -16,7 +16,16 @@ const FADE_MS = 300;
 /** 네이티브 스플래시를 걷은 뒤 로딩 화면을 최소한 이만큼은 보여 준다 (진행 막대가 깜빡이고 마는 것 방지) */
 const MIN_VISIBLE_MS = 500;
 
-/** 같은 디자인의 오버레이가 덮고 있으니 네이티브 스플래시는 페이드 없이 걷는다. 웹 브라우저에서는 바로 끝난다 */
+/** Android 12+ 시스템 스플래시 아이콘의 흰 카드 크기(dp = CSS px). res/drawable/splash_icon.xml 은 288dp 안에 130 단위 카드 */
+const ANDROID_SPLASH_CARD_PX = 130;
+
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+/**
+ * 같은 디자인의 오버레이가 덮고 있으니 네이티브 스플래시는 페이드 없이 걷는다. 웹 브라우저에서는 바로 끝난다.
+ * Android 는 시스템 스플래시가 아이콘만 화면 가운데에 보여 주므로, 오버레이 로고를 그 자리·크기에 겹쳐 두었다가
+ * 스플래시를 걷은 뒤 제자리로 올리고 글자를 들인다(html.native-android .boot-splash.bs-entered).
+ */
 async function hideNativeSplash(): Promise<void> {
   try {
     const { Capacitor } = await import('@capacitor/core');
@@ -25,16 +34,40 @@ async function hideNativeSplash(): Promise<void> {
     // 오버레이가 실제로 화면에 그려진 뒤에 걷는다. 하이드레이션 직후 effect 는 첫 페인트 전에 돌 수 있어
     // 그대로 걷으면 웹뷰의 빈 흰 화면이 한 프레임 비친다. 두 프레임 + 여유를 두고, 스타일이 적용됐는지 확인한다.
     const deadline = Date.now() + 1000;
+    let el: HTMLElement | null = null;
     for (;;) {
-      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-      const el = document.getElementById('boot-splash');
+      await nextFrame();
+      el = document.getElementById('boot-splash');
       const painted = !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0;
       if (painted || Date.now() > deadline) break;
     }
+
+    const logo = el?.querySelector<HTMLElement>('.bs-logo');
+    const android = Capacitor.getPlatform() === 'android';
+    if (android && logo) {
+      const r = logo.getBoundingClientRect();
+      if (r.width > 0) {
+        const scale = ANDROID_SPLASH_CARD_PX / r.width;
+        const dy = window.innerHeight / 2 - (r.top + r.height / 2);
+        logo.style.transition = 'none';
+        logo.style.transform = `translateY(${dy}px) scale(${scale})`;
+      }
+    }
+    await nextFrame();
     await new Promise((r) => setTimeout(r, 60));
     await SplashScreen.hide({ fadeOutDuration: 0 });
+
+    if (android && el) {
+      await nextFrame();
+      if (logo) {
+        logo.style.transition = '';
+        logo.style.transform = '';
+      }
+      el.classList.add('bs-entered');
+    }
   } catch {
     // 플러그인이 없거나 이미 닫혔으면 무시
+    document.getElementById('boot-splash')?.classList.add('bs-entered');
   }
 }
 
