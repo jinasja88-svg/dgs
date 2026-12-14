@@ -13,6 +13,20 @@ import {
 } from '@/lib/boot-splash';
 
 const FADE_MS = 300;
+/** 네이티브 스플래시를 걷은 뒤 로딩 화면을 최소한 이만큼은 보여 준다 (진행 막대가 깜빡이고 마는 것 방지) */
+const MIN_VISIBLE_MS = 500;
+
+/** 같은 디자인의 오버레이가 덮고 있으니 네이티브 스플래시는 페이드 없이 걷는다. 웹 브라우저에서는 바로 끝난다 */
+async function hideNativeSplash(): Promise<void> {
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return;
+    const { SplashScreen } = await import('@capacitor/splash-screen');
+    await SplashScreen.hide({ fadeOutDuration: 0 });
+  } catch {
+    // 플러그인이 없거나 이미 닫혔으면 무시
+  }
+}
 
 /**
  * 앱 첫 로딩 화면. 네이티브 스플래시(assets/splash-source.html)와 같은 배치·크기로 그려
@@ -49,19 +63,33 @@ export default function BootSplash() {
       });
     };
 
+    // 네이티브 스플래시를 먼저 걷고(오버레이가 그 아래에서 먼저 사라지면 스플래시 → 첫 화면이 뚝 끊긴다)
+    // 최소 표시 시간이 지난 뒤, 첫 화면이 준비되면 페이드아웃한다.
+    let cancelled = false;
     let unsub: (() => void) | null = null;
-    if (isBootReady()) finish();
-    else {
-      unsub = subscribeBootReady(() => {
-        if (isBootReady()) {
-          unsub?.();
-          unsub = null;
-          finish();
+    let minTimer: ReturnType<typeof setTimeout> | null = null;
+    // 스플래시 플러그인이 응답하지 않아도 갇히지 않게 상한을 둔다
+    const nativeHidden = Promise.race([hideNativeSplash(), new Promise<void>((r) => setTimeout(r, 1500))]);
+    nativeHidden.then(() => {
+      if (cancelled) return;
+      minTimer = setTimeout(() => {
+        if (cancelled) return;
+        if (isBootReady()) finish();
+        else {
+          unsub = subscribeBootReady(() => {
+            if (isBootReady()) {
+              unsub?.();
+              unsub = null;
+              finish();
+            }
+          });
         }
-      });
-    }
+      }, MIN_VISIBLE_MS);
+    });
     return () => {
+      cancelled = true;
       unsub?.();
+      if (minTimer) clearTimeout(minTimer);
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
       if (doneTimer) clearTimeout(doneTimer);

@@ -9,18 +9,20 @@ export async function initNativeApp(): Promise<void> {
   document.documentElement.classList.add('native-app');
 
   // ── 스플래시 → 로딩 화면 ──
-  // 같은 디자인의 웹 로딩 화면(#boot-splash, src/components/BootSplash.tsx)이 이미 덮고 있으면
-  // 네이티브 스플래시를 페이드 없이 바로 걷는다(두 겹 페이드·깜빡임 방지). 로딩 화면은 첫 화면이 준비되면 스스로 사라진다.
+  // 같은 디자인의 웹 로딩 화면(#boot-splash)이 떠 있으면 그 컴포넌트(src/components/BootSplash.tsx)가
+  // 네이티브 스플래시를 페이드 없이 걷고, 첫 화면이 준비되면 스스로 사라진다.
   // 로딩 화면이 없는 화면(로그인·결제)에서는 예전처럼 첫 화면이 그려진 뒤에 페이드로 걷는다.
   // (네이티브 설정의 launchShowDuration 은 사이트가 응답하지 않을 때의 상한)
-  const bootSplash = isBootSplashActive();
-  import('@capacitor/splash-screen')
-    .then(({ SplashScreen }) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        SplashScreen.hide({ fadeOutDuration: bootSplash ? 0 : 250 }).catch(() => {});
-      }));
-    })
-    .catch(() => {});
+  const bootSplash = isBootSplashActive() || isBootDone();
+  if (!isBootSplashActive()) {
+    import('@capacitor/splash-screen')
+      .then(({ SplashScreen }) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          SplashScreen.hide({ fadeOutDuration: 250 }).catch(() => {});
+        }));
+      })
+      .catch(() => {});
+  }
 
   const [{ App }, { StatusBar, Style }, { Network }, { Browser }] = await Promise.all([
     import('@capacitor/app'),
