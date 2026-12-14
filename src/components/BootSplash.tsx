@@ -22,6 +22,16 @@ async function hideNativeSplash(): Promise<void> {
     const { Capacitor } = await import('@capacitor/core');
     if (!Capacitor.isNativePlatform()) return;
     const { SplashScreen } = await import('@capacitor/splash-screen');
+    // 오버레이가 실제로 화면에 그려진 뒤에 걷는다. 하이드레이션 직후 effect 는 첫 페인트 전에 돌 수 있어
+    // 그대로 걷으면 웹뷰의 빈 흰 화면이 한 프레임 비친다. 두 프레임 + 여유를 두고, 스타일이 적용됐는지 확인한다.
+    const deadline = Date.now() + 1000;
+    for (;;) {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      const el = document.getElementById('boot-splash');
+      const painted = !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0;
+      if (painted || Date.now() > deadline) break;
+    }
+    await new Promise((r) => setTimeout(r, 60));
     await SplashScreen.hide({ fadeOutDuration: 0 });
   } catch {
     // 플러그인이 없거나 이미 닫혔으면 무시
