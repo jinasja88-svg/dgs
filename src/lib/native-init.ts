@@ -1,17 +1,23 @@
 import { isNative, platform } from './capacitor';
 import { NATIVE_APP_SCHEME, getSafeRedirectPath } from './native-scheme';
 import { initPushNotifications } from './native-push';
+import { isBootDone, isBootSplashActive, subscribeBootReady } from './boot-splash';
 
 /** 네이티브 앱 초기화 — providers.tsx에서 한 번만 호출 */
 export async function initNativeApp(): Promise<void> {
   if (!isNative) return;
   document.documentElement.classList.add('native-app');
 
-  // ── 스플래시: 첫 화면이 그려진 뒤에 내린다 (네이티브 설정의 launchShowDuration은 사이트가 안 뜰 때의 상한) ──
+  // ── 스플래시 → 로딩 화면 ──
+  // 같은 디자인의 웹 로딩 화면(#boot-splash, src/components/BootSplash.tsx)이 이미 덮고 있으면
+  // 네이티브 스플래시를 페이드 없이 바로 걷는다(두 겹 페이드·깜빡임 방지). 로딩 화면은 첫 화면이 준비되면 스스로 사라진다.
+  // 로딩 화면이 없는 화면(로그인·결제)에서는 예전처럼 첫 화면이 그려진 뒤에 페이드로 걷는다.
+  // (네이티브 설정의 launchShowDuration 은 사이트가 응답하지 않을 때의 상한)
+  const bootSplash = isBootSplashActive();
   import('@capacitor/splash-screen')
     .then(({ SplashScreen }) => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        SplashScreen.hide({ fadeOutDuration: 250 }).catch(() => {});
+        SplashScreen.hide({ fadeOutDuration: bootSplash ? 0 : 250 }).catch(() => {});
       }));
     })
     .catch(() => {});
@@ -64,14 +70,34 @@ export async function initNativeApp(): Promise<void> {
     // 푸시 미설정 환경(시뮬레이터 등)에서는 무시
   });
 
-  // ── StatusBar 스타일 (흰 배경 + 어두운 아이콘) ──
-  try {
-    await StatusBar.setStyle({ style: Style.Light });
-    if (platform === 'android') {
-      await StatusBar.setBackgroundColor({ color: '#ffffff' });
+  // ── StatusBar 스타일 ──
+  // 분홍 로딩 화면이 떠 있는 동안은 밝은 아이콘(분홍 바탕), 사라지면 흰 배경 + 어두운 아이콘.
+  const applyAppBars = async () => {
+    try {
+      await StatusBar.setStyle({ style: Style.Light });
+      if (platform === 'android') await StatusBar.setBackgroundColor({ color: '#ffffff' });
+    } catch {
+      // StatusBar API가 지원되지 않는 환경 무시
     }
-  } catch {
-    // StatusBar API가 지원되지 않는 환경 무시
+  };
+  if (bootSplash && !isBootDone()) {
+    try {
+      await StatusBar.setStyle({ style: Style.Dark });
+      if (platform === 'android') await StatusBar.setBackgroundColor({ color: '#ff385c' });
+    } catch {
+      // 무시
+    }
+    if (isBootDone()) {
+      await applyAppBars();
+    } else {
+      const unsub = subscribeBootReady(() => {
+        if (!isBootDone()) return;
+        unsub();
+        void applyAppBars();
+      });
+    }
+  } else {
+    await applyAppBars();
   }
 
   // ── 네트워크 상태 감지 ──

@@ -69,6 +69,7 @@ export const adminNavItems: NavItem[] = [
 ];
 
 export const adminSidebarOnlyItems: NavItem[] = [
+  { label: '이용 현황', href: '/admin/activity/users', icon: TrendingUp },
   { label: 'API 모니터', href: '/admin/api-monitor', icon: Activity },
   { label: 'CS 관리', href: '/admin/cs', icon: MessageCircle },
   { label: '실시간 상담', href: '/admin/chat', icon: MessagesSquare },

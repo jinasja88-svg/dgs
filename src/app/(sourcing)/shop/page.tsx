@@ -19,6 +19,7 @@ import {
 import { cn } from '@/lib/utils';
 import { saveRecentSearch } from '@/lib/recent-searches';
 import type { SourcingProduct, SourcingCategory, PaginatedResponse } from '@/types';
+import { markPageReady } from '@/lib/boot-splash';
 
 const WISHLIST_KEY = 'ddalkkak-wishlist';
 const POPULAR_KEYWORDS = [
@@ -232,6 +233,11 @@ function ShopPageInner() {
     enabled: !imageResults,
     staleTime: 5 * 60 * 1000,
   });
+
+  // 앱 첫 로딩 화면(BootSplash)은 첫 상품 목록이 오거나 실패하면 걷는다
+  useEffect(() => {
+    if (!isLoading) markPageReady();
+  }, [isLoading]);
 
   // 무한 스크롤
   const loadMore = useCallback(() => {

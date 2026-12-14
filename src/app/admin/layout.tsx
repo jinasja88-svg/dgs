@@ -45,7 +45,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               href={item.href}
               className={cn(
                 'flex items-center gap-3 px-4 py-2.5 text-sm transition-colors',
-                pathname === item.href
+                pathname === item.href || (item.href.startsWith('/admin/activity') && pathname.startsWith('/admin/activity'))
                   ? 'bg-primary-5 text-primary font-medium'
                   : 'text-text-secondary hover:bg-surface'
               )}

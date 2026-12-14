@@ -1,55 +1,78 @@
-'use client';
+import { notFound } from 'next/navigation';
+import { AdminHeader, Empty, EventRow, Panel, PersonTags } from '@/components/admin/ActivityBits';
+import UserSupportHistory from '@/components/admin/UserSupportHistory';
+import { PROVIDER_LABEL, formatKst, loadPeople, loadUserActivity, requireAdminPage, type ActivityEvent } from '@/lib/admin/activity';
 
-import { use } from 'react';
-import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
-import Skeleton from '@/components/ui/Skeleton';
-import SupportHistoryView from '@/components/SupportHistoryView';
-import { formatDate } from '@/lib/utils';
-import type { SupportHistory } from '@/lib/support-history';
+export const metadata = { title: '회원 상세' };
 
-type Response = SupportHistory & {
-  profile: { id: string; email: string | null; name: string | null; created_at: string };
-};
+export default async function AdminUserDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPage();
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-export default function AdminUserSupportHistoryPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const { data, isLoading, error } = useQuery<Response>({
-    queryKey: ['admin-support-history', id],
-    queryFn: async () => {
-      const res = await fetch(`/api/admin/users/${id}/support-history`, { cache: 'no-store' });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || '이력을 불러오지 못했습니다');
-      return body;
-    },
-  });
+  const person = (await loadPeople([id])).get(id);
+  if (!person) notFound();
+  const activity = await loadUserActivity(id);
+
+  const facts: Array<[string, string]> = [
+    ['이메일', person.email || '-'],
+    ['로그인 수단', person.provider ? PROVIDER_LABEL[person.provider] ?? person.provider : '-'],
+    ['회사(사업자)', person.company || '-'],
+    ['가입', formatKst(person.created_at)],
+    ['최근 로그인', formatKst(person.last_sign_in_at)],
+  ];
+
+  const sections: Array<{ key: keyof typeof activity; title: string; empty: string }> = [
+    { key: 'orders', title: '소싱 주문', empty: '주문이 없습니다.' },
+    { key: 'searches', title: '상품 검색', empty: '검색 기록이 없습니다.' },
+    { key: 'wishlist', title: '찜한 상품', empty: '찜한 상품이 없습니다.' },
+    { key: 'ai', title: 'AI·이미지 검색 (하루 합계)', empty: '이용 기록이 없습니다.' },
+  ];
 
   return (
-    <div className="max-w-3xl">
-      <Link href="/admin/users" className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary mb-4">
-        <ArrowLeft className="w-4 h-4" /> 사용자 목록
-      </Link>
-      <h1 className="text-2xl font-bold text-text-primary">상담·문의 이력</h1>
-      {data && (
-        <p className="text-sm text-text-secondary mt-1 mb-6">
-          {data.profile.name || '이름 없음'} · {data.profile.email || '-'} · 가입 {formatDate(data.profile.created_at)}
-        </p>
-      )}
+    <div className="mx-auto max-w-[1160px]">
+      <AdminHeader title={person.name || person.email || '회원'} back="/admin/users" backLabel="사용자 목록" />
 
-      {isLoading ? (
-        <div className="space-y-3 mt-6">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-20" />
+      <Panel>
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <PersonTags person={person} />
+          {person.role !== 'admin' && !person.company && <span className="text-xs text-text-tertiary">일반 회원</span>}
+        </div>
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          {facts.map(([k, v]) => (
+            <div key={k} className="flex min-w-0 justify-between gap-3 sm:block">
+              <dt className="shrink-0 text-xs text-text-tertiary">{k}</dt>
+              <dd className="min-w-0 truncate text-right text-text-primary sm:text-left">{v}</dd>
+            </div>
           ))}
-        </div>
-      ) : error || !data ? (
-        <p className="text-center text-sm text-error py-16">{error instanceof Error ? error.message : '이력을 불러오지 못했습니다'}</p>
-      ) : (
-        <div className="bg-white rounded-[var(--radius-lg)] shadow-card p-4 sm:p-6">
-          <SupportHistoryView data={data} mode="admin" />
-        </div>
-      )}
+        </dl>
+      </Panel>
+
+      <div className="grid gap-x-4 lg:grid-cols-2">
+        {sections.map((s) => (
+          <EventPanel key={s.key} title={s.title} empty={s.empty} events={activity[s.key]} />
+        ))}
+      </div>
+
+      <Panel title="상담·문의 이력">
+        <UserSupportHistory userId={id} />
+      </Panel>
     </div>
+  );
+}
+
+function EventPanel({ title, empty, events }: { title: string; empty: string; events: ActivityEvent[] }) {
+  return (
+    <Panel title={`${title}${events.length ? ` (${events.length >= 50 ? '최근 50건' : `${events.length}건`})` : ''}`}>
+      {events.length === 0 ? (
+        <Empty>{empty}</Empty>
+      ) : (
+        <ul className="max-h-[360px] divide-y divide-hairline-soft overflow-y-auto">
+          {events.map((e, i) => (
+            <EventRow key={i} e={e} hidePerson />
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }

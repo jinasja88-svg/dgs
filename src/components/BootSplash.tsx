@@ -1,0 +1,100 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  isBootReady,
+  isBootSplashActive,
+  markBootDone,
+  markPageReady,
+  needsPageReady,
+  startBootSplashTimer,
+  subscribeBootReady,
+} from '@/lib/boot-splash';
+
+const FADE_MS = 300;
+
+/**
+ * 앱 첫 로딩 화면. 네이티브 스플래시(assets/splash-source.html)와 같은 배치·크기로 그려
+ * 네이티브 스플래시를 걷어도 화면이 바뀌지 않게 하고, 첫 화면 데이터가 준비되면 페이드아웃한다.
+ * 보이는지 여부는 CSS(html.boot-splash-on)가 정하므로 서버 렌더링과 하이드레이션이 어긋나지 않는다.
+ */
+export default function BootSplash() {
+  const pathname = usePathname();
+  const [phase, setPhase] = useState<'show' | 'leaving' | 'gone'>('show');
+
+  useEffect(() => {
+    if (phase !== 'show') return;
+    if (!isBootSplashActive()) {
+      markBootDone();
+      setPhase('gone');
+      return;
+    }
+    if (!needsPageReady(pathname)) markPageReady();
+    startBootSplashTimer();
+
+    let raf1 = 0;
+    let raf2 = 0;
+    let doneTimer: ReturnType<typeof setTimeout> | null = null;
+    const finish = () => {
+      // 첫 화면이 실제로 그려진 다음 프레임에 걷는다
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          setPhase('leaving');
+          doneTimer = setTimeout(() => {
+            markBootDone();
+            setPhase('gone');
+          }, FADE_MS);
+        });
+      });
+    };
+
+    let unsub: (() => void) | null = null;
+    if (isBootReady()) finish();
+    else {
+      unsub = subscribeBootReady(() => {
+        if (isBootReady()) {
+          unsub?.();
+          unsub = null;
+          finish();
+        }
+      });
+    }
+    return () => {
+      unsub?.();
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      if (doneTimer) clearTimeout(doneTimer);
+    };
+  }, [pathname, phase]);
+
+  if (phase === 'gone') return null;
+
+  return (
+    <div
+      id="boot-splash"
+      className={`boot-splash${phase === 'leaving' ? ' leaving' : ''}`}
+      role="status"
+      aria-live="polite"
+      aria-label="딸깍소싱 불러오는 중"
+    >
+      <div className="bs-hero">
+        <div className="bs-logo" aria-hidden="true">
+          <svg viewBox="0 0 1024 1024">
+            <path d="M292 530L458 696L732 348" stroke="#ff385c" strokeWidth="96" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="732" cy="292" r="110" fill="#ffb3c0" />
+          </svg>
+        </div>
+        <div className="bs-name">딸깍소싱</div>
+        <p className="bs-tag">
+          중국 1688 도매 상품,
+          <br />
+          <b>딸깍</b> 한 번이면 내 손안에
+        </p>
+        <div className="bs-progress" aria-hidden="true">
+          <span className="bs-progress-bar" />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -35,7 +35,7 @@ The `src/app/` directory uses Next.js route groups (parentheses):
 | `(auth)` | `/login`, `/signup`, `/reset-password` |
 | `(checkout)` | `/checkout/success` |
 | `(info)` | `/about`, `/faq`, `/terms`, `/privacy`, `/contact`, `/notices` |
-| `admin` | `/admin`, `/admin/sourcing-orders`, `/admin/orders`, `/admin/users` (+ `/admin/users/[id]` per-account support history), `/admin/consultations` (all chat consultations, seen/unseen), `/admin/chat`, `/admin/api-monitor` |
+| `admin` | `/admin` (30-day usage overview on top), `/admin/activity/[type]` (who did what, when), `/admin/sourcing-orders`, `/admin/orders`, `/admin/users` (+ `/admin/users/[id]` per-account orders/searches/wishlist/AI usage + support history), `/admin/consultations` (all chat consultations, seen/unseen), `/admin/chat`, `/admin/api-monitor` |
 
 Home (`/`) redirects to `/shop`.
 
@@ -74,6 +74,14 @@ iOS/Android apps are a Capacitor 8 shell that loads the live site (`server.url` 
 - **Payment navigation** — `allowNavigation` is intentionally empty (hosts listed there also get native-bridge access on Android). The native `AppLinkPlugin` (iOS: `AppDelegate.swift`, Android: `AppLinkPlugin.java`) reads `plugins.AppLink.paymentHosts` (`PAYMENT_HOSTS` in `capacitor.config.ts`, suffix match, https only) and keeps those PG/card/easy-pay hosts in the WebView; every other external site opens in the system browser. It also hands card/easy-pay app schemes to the OS, but only when the page currently in the WebView is our site or a payment host. If a payment page escapes to the browser, add its host to `PAYMENT_HOSTS`, `npx cap sync`, rebuild; `CAPACITOR_ALLOW_ALL_NAVIGATION=true npx cap sync` restores allow-all. PortOne gets `appScheme` when native.
 - **Account deletion** — `DELETE /api/account` (UI in `/mypage/profile`): removes personal data, soft-deletes the auth user, keeps order records (5-year legal retention).
 - Commands: `npm run cap:fallback && npx cap sync`, then `npm run cap:ios` / `npm run cap:android`. Icons: edit `assets/icon-source.svg` → `assets/icon.png`. Splash: edit `assets/splash-source.html` (full-screen pink, logo, tagline), render it at 2732×2732 with headless Chrome → `assets/splash.png` + `splash-dark.png`. Then `npx @capacitor/assets generate --ios --android --splashBackgroundColor '#ff385c' --splashBackgroundColorDark '#ff385c'`. The Android 12+ system splash uses `drawable/splash_icon.xml` on `#FF385C` (styles.xml).
+
+### Admin usage overview (`src/lib/admin/activity.ts`)
+
+`/admin` starts with 30-day summary cards (members, logged-in members, searches, orders, wishlist, support, AI/image search) and 14-day bar charts; each number/bar links to `/admin/activity/[type]` (`?date=YYYY-MM-DD`, KST) with a per-member count and the full list (who — name, email, login provider, company from `profiles.business_info` — when, what). `/admin/users` and `/admin/users/[id]` use the same data. Everything is read server-side with the service role from data the app already keeps (`profiles`, auth `last_sign_in_at`/provider, `search_history`, `sourcing_wishlist_items`, `sourcing_orders`, `cs_*`, `user_api_usage_daily`) — no new tracking. Pages call `requireAdminPage()` (in addition to the proxy); there is no per-login history, only the last sign-in time.
+
+### App loading screen (`src/components/BootSplash.tsx`, `src/lib/boot-splash.ts`)
+
+In the app, the native splash is followed by an identical web overlay (`#boot-splash`, same layout in `--bs-u` = 1px of the 2732² splash image under aspect-fill) with a progress bar, which fades out when the first screen is ready (`/shop`: first product page loaded → `markPageReady()`; other routes immediately; 6 s timeout; CSS failsafe at 9 s). An inline head script (with the CSP nonce) sets `html.native-app` + `html.boot-splash-on` before the first paint, so browsers never see the overlay; `native-init.ts` hides the native splash with no fade while the overlay is up and keeps the status bar pink/light until it is gone. If `assets/splash-source.html` changes, change the overlay CSS in `globals.css` and the subset font `public/fonts/boot-splash-*.woff2` (only the splash text glyphs) with it.
 
 ### 1:1 상담 AI (`src/lib/support-ai/`)
 

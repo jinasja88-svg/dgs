@@ -34,6 +34,11 @@ export default function AdminSourcingOrdersPage() {
   };
 
   useEffect(() => { loadOrders(); }, [filterStatus]);
+  // 이용 현황(/admin/activity/orders)에서 주문번호를 눌러 들어오면 그 주문만 보이게
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) setSearchOrderNumber(q);
+  }, []);
 
   const openEditModal = (order: SourcingOrder) => {
     setSelectedOrder(order);
