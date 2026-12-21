@@ -1,7 +1,7 @@
 /**
  * Claude API 번역 클라이언트
  * 환경변수: CLAUDE123 (우선), CLAUDE321 (예비), ANTHROPIC_API_KEY (선택)
- * 모델: TRANSLATION_MODEL (claude-* 일 때만) 또는 claude-sonnet-5-5
+ * 모델: TRANSLATION_MODEL (claude-* 일 때만) 또는 claude-sonnet-5-6
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -9,7 +9,7 @@ import { createClaudeMessage, getClaudeText, hasClaudeKeys } from '@/lib/claude'
 import { createAdminClient } from '@/lib/supabase-admin';
 import { getEcommerceGlossaryPrompt } from './lookup';
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_MODEL = 'claude-sonnet-5-6';
 const DEFAULT_DAILY_LIMIT = 1000;
 const DEFAULT_PREWARM_DAILY_LIMIT = 1000;
 

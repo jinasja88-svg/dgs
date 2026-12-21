@@ -17,7 +17,7 @@ export interface SupportRoute {
 }
 
 const FAST_DEFAULT = 'claude-haiku-5-5';
-const SMART_DEFAULT = 'claude-sonnet-5-5';
+const SMART_DEFAULT = 'claude-sonnet-5-6';
 
 function envModel(name: string): string | null {
   const v = process.env[name]?.trim();

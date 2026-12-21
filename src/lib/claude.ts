@@ -102,12 +102,27 @@ export async function createClaudeMessage(
   return null;
 }
 
-/** 응답의 text 블록을 이어 붙인다. 거절이면 null */
+/**
+ * 응답의 text 블록을 이어 붙인다. 정상 종료(end_turn·stop_sequence)가 아니면 null.
+ * 응답이 thinking 블록으로 시작할 수 있으므로 type 으로 골라 읽는다.
+ * 거절(refusal), max_tokens 잘림, 구조화 출력 실패(schema_enforcement_failed)는 모두 실패로 본다.
+ */
 export function getClaudeText(response: Anthropic.Beta.BetaMessage | null): string | null {
-  if (!response || response.stop_reason === 'refusal') return null;
+  if (!response || !isCompleted(response)) return null;
   const text = response.content
     .map((block) => (block.type === 'text' ? block.text : ''))
     .join('')
     .trim();
   return text || null;
+}
+
+/** 구조화 출력(output_config.format) 응답의 JSON 텍스트. 앞 블록에 덜 끝난 JSON 이 있을 수 있어 마지막 text 블록만 읽는다 */
+export function getClaudeJsonText(response: Anthropic.Beta.BetaMessage | null): string | null {
+  if (!response || response.stop_reason !== 'end_turn') return null;
+  const last = response.content.findLast((block) => block.type === 'text');
+  return last?.type === 'text' ? last.text.trim() || null : null;
+}
+
+function isCompleted(response: Anthropic.Beta.BetaMessage): boolean {
+  return response.stop_reason === 'end_turn' || response.stop_reason === 'stop_sequence';
 }
