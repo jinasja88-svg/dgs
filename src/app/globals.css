@@ -215,10 +215,18 @@ body {
   font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.5;
+  min-height: 100vh;
+  min-height: 100dvh;
   color: var(--color-ink);
   background: var(--color-canvas);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* iPad 분할 화면과 가로 회전에서 웹뷰 폭이 안전 영역 밖으로 나가지 않게 한다. */
+.native-app [data-app-content] {
+  padding-left: var(--safe-area-left);
+  padding-right: var(--safe-area-right);
 }
 
 /* DESIGN.md §3 — display headings keep modest weight; only rating-display goes 700.

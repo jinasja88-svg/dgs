@@ -81,7 +81,13 @@ export default function MobileBottomNav() {
           className="lg:hidden h-[calc(var(--mobile-bottom-nav-height)+var(--safe-area-bottom))]"
           aria-hidden="true"
         />
-        <nav className="lg:hidden fixed inset-x-0 bottom-0 z-40 h-[calc(var(--mobile-bottom-nav-height)+var(--safe-area-bottom))] border-t border-border bg-white px-1 pt-1 pb-[calc(0.25rem+var(--safe-area-bottom))]">
+        <nav
+          className="lg:hidden fixed inset-x-0 bottom-0 z-40 h-[calc(var(--mobile-bottom-nav-height)+var(--safe-area-bottom))] border-t border-border bg-white px-1 pt-1 pb-[calc(0.25rem+var(--safe-area-bottom))]"
+          style={{
+            paddingLeft: 'calc(var(--safe-area-left) + 0.25rem)',
+            paddingRight: 'calc(var(--safe-area-right) + 0.25rem)',
+          }}
+        >
           <div className="flex h-full items-center justify-around gap-0.5">
             {adminNavItems.map((item) => (
               <MobileNavLink
@@ -106,6 +112,10 @@ export default function MobileBottomNav() {
       <nav
         aria-label="주요 메뉴"
         className="md:hidden fixed inset-x-0 bottom-0 z-50 h-[calc(var(--mobile-bottom-nav-height)+var(--safe-area-bottom))] border-t border-border-light bg-white px-1 pt-1 pb-[calc(0.25rem+var(--safe-area-bottom))]"
+        style={{
+          paddingLeft: 'calc(var(--safe-area-left) + 0.25rem)',
+          paddingRight: 'calc(var(--safe-area-right) + 0.25rem)',
+        }}
       >
         <div className="flex h-full items-center justify-around gap-0.5">
           {mobileTabItems.map((item) => (

@@ -54,7 +54,12 @@ export default async function RootLayout({
         <BootSplash />
         <Providers>
           <Header />
-          <div className="min-h-[calc(100vh-64px)]">{children}</div>
+          <div
+            data-app-content
+            className="min-h-[calc(100vh-64px)] min-h-[calc(100dvh-64px)]"
+          >
+            {children}
+          </div>
           <Footer />
           <MobileBottomNav />
           <SupportChatWidget />

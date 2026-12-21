@@ -70,7 +70,11 @@ export default function Header() {
           'fixed top-0 left-0 right-0 z-40 transition-all duration-200',
           isScrolled ? 'bg-white/95 backdrop-blur-md shadow-sm' : 'bg-white'
         )}
-        style={{ paddingTop: 'var(--safe-area-top)' }}
+        style={{
+          paddingTop: 'var(--safe-area-top)',
+          paddingLeft: 'var(--safe-area-left)',
+          paddingRight: 'var(--safe-area-right)',
+        }}
       >
         <div className="mx-auto px-2 sm:px-3 lg:px-4">
           <div className="flex items-center justify-between h-16">
