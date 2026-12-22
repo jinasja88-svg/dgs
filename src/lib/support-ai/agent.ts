@@ -7,7 +7,7 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { createClaudeMessage, getClaudeText, hasClaudeKeys } from '@/lib/claude';
+import { createClaudeMessage, getClaudeJsonText, hasClaudeKeys } from '@/lib/claude';
 import { consumeDailyBudget } from '@/lib/rate-limit';
 import { sendPushToAdmins } from '@/lib/push';
 import { SUPPORT_AI_GUIDE } from './knowledge';
@@ -176,23 +176,27 @@ export async function runSupportAiReply(conversationId: string): Promise<void> {
   const route = routeSupportMessage({ text: last.body, history, alreadyEscalated: conv.needs_admin });
   const ask = async (model: string) => {
     const startedAt = Date.now();
-    const response = await createClaudeMessage(
-      {
-        model,
-        max_tokens: 4000,
-        output_config: {
-          effort: 'low', // 채팅 응답 속도 우선
-          format: { type: 'json_schema', schema: OUTPUT_SCHEMA },
+    const call = () =>
+      createClaudeMessage(
+        {
+          model,
+          max_tokens: 4000,
+          output_config: {
+            effort: 'low', // 채팅 응답 속도 우선
+            format: { type: 'json_schema', schema: OUTPUT_SCHEMA },
+          },
+          system,
+          messages,
         },
-        system,
-        messages,
-      },
-      { label: 'support-ai', timeoutMs: 45_000 }
-    );
-    const result = parseDecision(getClaudeText(response));
+        { label: 'support-ai', timeoutMs: 45_000 }
+      );
+    let response = await call();
+    // Sonnet 5.6 은 스키마에 맞추지 못하면 200 + schema_enforcement_failed 로 끝난다. 한 번만 다시 묻는다
+    if (response?.stop_reason === 'schema_enforcement_failed') response = await call();
+    const result = parseDecision(getClaudeJsonText(response));
     console.info(
       `[support-ai] conv=${conversationId} model=${model} route=${route.tier}(${route.reason}) ` +
-        `ok=${!!result} needs_admin=${result?.needs_admin ?? '-'} ${Date.now() - startedAt}ms`
+        `stop=${response?.stop_reason ?? 'error'} ok=${!!result} needs_admin=${result?.needs_admin ?? '-'} ${Date.now() - startedAt}ms`
     );
     return result;
   };
