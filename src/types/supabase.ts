@@ -906,6 +906,7 @@ export type Database = {
           created_at: string
           customer_notice: string | null
           customer_notice_at: string | null
+          domestic_carrier: string | null
           exported_at: string | null
           fulfillment_stage: string | null
           id: string
@@ -943,6 +944,7 @@ export type Database = {
           created_at?: string
           customer_notice?: string | null
           customer_notice_at?: string | null
+          domestic_carrier?: string | null
           exported_at?: string | null
           fulfillment_stage?: string | null
           id?: string
@@ -979,6 +981,7 @@ export type Database = {
           created_at?: string
           customer_notice?: string | null
           customer_notice_at?: string | null
+          domestic_carrier?: string | null
           exported_at?: string | null
           fulfillment_stage?: string | null
           id?: string

@@ -16,7 +16,9 @@ import OrderItemImage from '@/components/sourcing/OrderItemImage';
 import OrderProgress from '@/components/sourcing/OrderProgress';
 import { addToCart } from '@/lib/cart';
 import {
+  DOMESTIC_CARRIERS,
   INTL_QUOTE_PAYMENT_DAYS,
+  getDomesticCarrier,
   VOLUME_SURCHARGE_FREE,
   intlPaymentDeadline,
   intlPaymentId,
@@ -238,6 +240,7 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
 
   const intlDue = isIntlPaymentDue(order);
   const intlDeadline = intlPaymentDeadline(order);
+  const carrierInfo = DOMESTIC_CARRIERS[getDomesticCarrier(order.domestic_carrier)];
   const hasIntlQuote = typeof order.intl_shipping_fee === 'number' && order.intl_shipping_fee > 0;
 
   return (
@@ -331,7 +334,7 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
         {order.tracking_number && (
           <div className="mt-4 p-3 bg-surface-soft rounded-[var(--radius-md)] text-sm flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <span className="text-text-tertiary">국내 운송장 번호 </span>
+              <span className="text-text-tertiary">{carrierInfo.label} 운송장 </span>
               <span className="font-medium break-all select-all">{order.tracking_number}</span>
             </div>
             <div className="flex-shrink-0 flex items-center gap-2">
@@ -342,16 +345,23 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
               >
                 <Copy className="w-3.5 h-3.5" /> 복사
               </button>
-              <a
-                href={`https://trace.cjlogistics.com/next/tracking.html?wblNo=${encodeURIComponent(order.tracking_number.replace(/\D/g, ''))}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[var(--radius-sm)] border border-border text-xs font-medium text-text-primary hover:bg-white transition-colors"
-              >
-                <ExternalLink className="w-3.5 h-3.5" /> 배송 조회
-              </a>
+{carrierInfo.trackingUrl && (
+                <a
+                  href={carrierInfo.trackingUrl(order.tracking_number.replace(/\D/g, ''))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[var(--radius-sm)] border border-border text-xs font-medium text-text-primary hover:bg-white transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> 배송 조회
+                </a>
+              )}
             </div>
           </div>
+        )}
+        {order.tracking_number && carrierInfo.cod && (
+          <p className="mt-2 text-xs text-text-secondary leading-relaxed">
+            크기나 무게 때문에 {carrierInfo.label}로 배송됩니다. 이 택배사는 받으실 때 배송비를 내는 착불로 진행되며, 배송 전에 기사님이 문자로 안내합니다. 운송장 번호로 택배사 홈페이지에서 조회할 수 있습니다.
+          </p>
         )}
         {order.status === 'pending' && (
           <div className="mt-4 pt-4 border-t border-border-light">

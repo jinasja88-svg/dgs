@@ -17,7 +17,7 @@ import { openPostcodeSearch } from '@/lib/daum-postcode';
 import { payForOrder, getOrderAmount, getOrderName, type PayableOrder } from '@/lib/checkout-payment';
 import Button from '@/components/ui/Button';
 import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE, ORDERS_PAUSED_TITLE } from '@/lib/ordering';
-import { SHIPPING_METHODS, VOLUME_SURCHARGE_FREE, type ShippingMethod } from '@/lib/fulfillment';
+import { LARGE_CARGO_NOTICE, SHIPPING_METHODS, VOLUME_SURCHARGE_FREE, WAREHOUSE_ADDRESS_NOTICE, isWarehouseAddress, type ShippingMethod } from '@/lib/fulfillment';
 import { getImportNotices } from '@/lib/sourcing/import-rules';
 import type { SourcingCartItem, BusinessInfo } from '@/types';
 
@@ -188,6 +188,7 @@ export default function CheckoutPage() {
     };
   }, [addresses, selectedAddressId, manual]);
 
+  const warehouseAddress = isWarehouseAddress(shippingAddress);
   const remoteSurcharge = getRemoteAreaSurcharge(shippingAddress);
   const shippingFee = getDomesticShippingFee(shippingAddress);
   const total = subtotal + shippingFee;
@@ -637,8 +638,15 @@ export default function CheckoutPage() {
                 );
               })}
             </div>
-            <p className="text-xs text-body mt-3 leading-relaxed">{VOLUME_SURCHARGE_FREE}</p>
+            <p className="text-xs text-body mt-3 leading-relaxed">{VOLUME_SURCHARGE_FREE} {LARGE_CARGO_NOTICE}</p>
           </section>
+
+          {warehouseAddress && (
+            <section className="bg-warning-5 border border-warning/30 rounded-[var(--radius-md)] p-5" role="status">
+              <h2 className="text-sm font-semibold mb-1">배송지를 확인해 주세요</h2>
+              <p className="text-xs text-body leading-relaxed">{WAREHOUSE_ADDRESS_NOTICE}</p>
+            </section>
+          )}
 
           {importNotices.length > 0 && (
             <section className="bg-warning-5 border border-warning/30 rounded-[var(--radius-md)] p-5" aria-label="수입 주의 안내">

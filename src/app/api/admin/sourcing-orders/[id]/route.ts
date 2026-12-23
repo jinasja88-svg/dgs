@@ -3,7 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { isAdmin } from '@/lib/auth';
 import { getOrderStagePush, getOrderStatusPush, sendPushToUser } from '@/lib/push';
-import { PROGRESS_OPTIONS, appendStageHistory, isShippingMethod } from '@/lib/fulfillment';
+import { PROGRESS_OPTIONS, appendStageHistory, isDomesticCarrier, isShippingMethod } from '@/lib/fulfillment';
 
 const text = (value: unknown, max: number): string | null =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
@@ -87,6 +87,7 @@ export async function PATCH(
     update.inspection_result = body.inspection_result === 'ok' || body.inspection_result === 'issue' ? body.inspection_result : null;
   }
   if ('shipping_method' in body && isShippingMethod(body.shipping_method)) update.shipping_method = body.shipping_method;
+  if ('domestic_carrier' in body) update.domestic_carrier = isDomesticCarrier(body.domestic_carrier) ? body.domestic_carrier : null;
   if ('weight_kg' in body) {
     const w = Number(body.weight_kg);
     update.weight_kg = body.weight_kg !== null && body.weight_kg !== '' && Number.isFinite(w) && w > 0 && w < 100_000 ? w : null;

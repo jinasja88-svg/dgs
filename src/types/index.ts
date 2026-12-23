@@ -227,6 +227,8 @@ export interface SourcingOrder {
   /** 관리자가 남긴 고객 안내 (품절·가격 변동·옵션 변경 등) */
   customer_notice?: string | null;
   customer_notice_at?: string | null;
+  /** 통관 후 국내 택배사 (없으면 CJ대한통운) */
+  domestic_carrier?: 'cj' | 'kyungdong' | 'daesin' | 'other' | null;
 }
 
 export type SourcingOrderStatus =

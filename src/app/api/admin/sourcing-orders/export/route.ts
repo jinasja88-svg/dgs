@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { isAdmin } from '@/lib/auth';
-import { SHIPPING_METHODS, isShippingMethod } from '@/lib/fulfillment';
+import { SHIPPING_METHODS, isShippingMethod, isWarehouseAddress } from '@/lib/fulfillment';
 import { summarizeImportNotices } from '@/lib/sourcing/import-rules';
 import type { BusinessInfo, ShippingAddress, SourcingOrderItem } from '@/types';
 
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
           `https://detail.1688.com/offer/${item.product_id}.html`,
           item.image,
           item.seller_id || item.seller_name,
-          summarizeImportNotices(item.title || ''),
+          [summarizeImportNotices(item.title || ''), isWarehouseAddress(address) ? '물류센터 주소: 정식 수입신고(사업자 통관) 필요' : ''].filter(Boolean).join(' / '),
           '',
         ]
           .map(cell)

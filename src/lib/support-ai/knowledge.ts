@@ -5,7 +5,7 @@
  */
 import { SHIPPING_POLICY_LABELS } from '@/lib/shipping';
 import { ORDERS_PAUSED } from '@/lib/ordering';
-import { INTL_QUOTE_PAYMENT_DAYS, SHIPPING_METHODS, VOLUME_SURCHARGE_FREE } from '@/lib/fulfillment';
+import { INTL_QUOTE_PAYMENT_DAYS, LARGE_CARGO_NOTICE, SHIPPING_METHODS, VOLUME_SURCHARGE_FREE } from '@/lib/fulfillment';
 import { PARTNER_PROHIBITED_SUMMARY } from '@/lib/sourcing/import-rules';
 
 const ORDERS_PAUSED_NOTE = ORDERS_PAUSED
@@ -53,6 +53,11 @@ ${ORDERS_PAUSED_NOTE}
 - 국제 배송 방식은 주문할 때 고릅니다. ${SHIPPING_METHODS.sea.label}: 중국 출고 후 받기까지 7~15일. ${SHIPPING_METHODS.air.label}: 2~5일(운송비가 더 높음). 여기에 판매자 발송과 물류센터 입고·검수 기간(보통 며칠)이 더해집니다. 통관 지연, 중국 연휴(춘절·국경절), 판매자 발송 지연, 해운 출항 사정 등으로 늦어질 수 있으니 도착일을 약속하지 마세요.
 - ${SHIPPING_POLICY_LABELS.base}. ${SHIPPING_POLICY_LABELS.remote}. ${SHIPPING_POLICY_LABELS.note}
 - 물품 가격이 미화 150달러를 넘으면 관세(품목별 약 8~13%)와 부가세(10%)가 고객 부담으로 붙을 수 있습니다. 통관에는 개인통관고유부호가 꼭 필요하며 관세청 유니패스(unipass.customs.go.kr)에서 발급받습니다.
+- 통관 후 국내 배송은 기본적으로 CJ대한통운입니다. ${LARGE_CARGO_NOTICE} 한 변이 3m를 넘거나 차량에 싣기 어려운 화물은 용달로 바뀔 수 있고, 아주 크거나 무거우면 받는 분이 하차를 도와야 할 수 있습니다. 어느 택배사로 가는지는 통관 현장에서 정해지므로 미리 단정하지 마세요. 주문 상세의 운송장 옆에 택배사 이름이 표시됩니다.
+- 한국으로 출고된 뒤에는 보류하거나 되돌릴 수 없습니다. 출고 후 배송지 변경·배송 중지·회수 요청은 가능 여부와 추가 비용을 담당자가 확인해야 합니다.
+- 쿠팡 등 물류센터 주소로 보내는 화물은 판매용으로 보아 정식 수입신고와 관세·부가세 납부 대상이 됩니다. 배송지와 통관 신고 정보(수령인, 주소, 연락처)가 다르면 통관이 지연되거나 과태료가 나올 수 있으니, 배송지 정보는 정확히 입력하도록 안내하세요.
+- 통관에 개인통관고유부호가 필요한 경우 P로 시작하는 본인 고유부호만 쓸 수 있습니다. 일회용 부호(영문 O로 시작)는 접수되지 않습니다.
+- 물류센터의 기본 검수는 운송장·상자 사진, 상자 수량, 포장 파손 여부, 옵션별 외관 확인까지입니다. 상품 하나하나의 작동이나 세부 품질 검사는 포함되지 않으며, 더 자세한 검수는 추가 비용이 들 수 있어 담당자 확인이 필요합니다.
 - 국내 운송장 번호는 주문 상세에 표시됩니다. 화물이 크거나 여러 상자로 나뉘면 출고 뒤 번호가 한 번 바뀔 수 있고, 바뀌면 주문 상세에 반영되고 알림이 갑니다.
 - 통관이 끝난 뒤 국내 창고 보관이나 쿠팡 로켓그로스 입고 대행을 원하면 가능 여부와 비용을 담당자가 확인해야 합니다. 약속하지 말고 담당자 확인으로 넘기세요.
 - 배송 중 분실·파손은 회사가 책임지고 환불 또는 재발송합니다.

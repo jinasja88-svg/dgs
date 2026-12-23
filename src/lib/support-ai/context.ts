@@ -5,7 +5,7 @@
 import { createAdminClient } from '@/lib/supabase-admin';
 import { getSourcingStatusLabel } from '@/lib/utils';
 import { getOrderAmount } from '@/lib/checkout-payment';
-import { SHIPPING_METHODS, STAGE_INFO, intlPaymentDeadline, isFulfillmentStage, isShippingMethod } from '@/lib/fulfillment';
+import { DOMESTIC_CARRIERS, SHIPPING_METHODS, STAGE_INFO, getDomesticCarrier, intlPaymentDeadline, isFulfillmentStage, isShippingMethod } from '@/lib/fulfillment';
 import type { SourcingOrderStatus } from '@/types';
 
 const FAQ_TTL_MS = 10 * 60_000;
@@ -58,7 +58,7 @@ export async function buildCustomerContext(
   const [{ data: orders }, { data: returns }] = await Promise.all([
     admin
       .from('sourcing_orders')
-      .select('id, order_number, status, created_at, updated_at, items, total_krw, shipping_fee, service_fee, tracking_number, fulfillment_stage, shipping_method, intl_shipping_fee, intl_quoted_at, intl_paid_at, inspection_result, inspection_note, customer_notice')
+      .select('id, order_number, status, created_at, updated_at, items, total_krw, shipping_fee, service_fee, tracking_number, fulfillment_stage, shipping_method, intl_shipping_fee, intl_quoted_at, intl_paid_at, inspection_result, inspection_note, customer_notice, domestic_carrier')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(10),
@@ -107,7 +107,7 @@ export async function buildCustomerContext(
           (o.inspection_result
             ? ` | 검수: ${o.inspection_result === 'ok' ? '이상 없음' : '문제 있음'}${o.inspection_note ? ` (${o.inspection_note})` : ''}`
             : '') +
-          (o.tracking_number ? ` | 송장번호 ${o.tracking_number}` : '') +
+          (o.tracking_number ? ` | 국내 택배 ${DOMESTIC_CARRIERS[getDomesticCarrier(o.domestic_carrier)].label} 송장번호 ${o.tracking_number}` : '') +
           ` | 상세 /sourcing-orders/${o.id}` +
           (items ? ` | 상품: ${items}` : '')
       );

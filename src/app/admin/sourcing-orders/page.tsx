@@ -11,6 +11,12 @@ import Input from '@/components/ui/Input';
 import { formatPrice, formatDate, getSourcingStatusLabel } from '@/lib/utils';
 import {
   CUSTOMER_NOTICE_TEMPLATES,
+  DOMESTIC_CARRIERS,
+  LARGE_CARGO_NOTICE,
+  WAREHOUSE_ADDRESS_NOTICE,
+  getDomesticCarrier,
+  isWarehouseAddress,
+  type DomesticCarrier,
   PARTNER_STORAGE_DAYS,
   PROGRESS_OPTIONS,
   SHIPPING_METHODS,
@@ -65,6 +71,7 @@ export default function AdminSourcingOrdersPage() {
   const [inspectionNote, setInspectionNote] = useState('');
   const [adminNote, setAdminNote] = useState('');
   const [customerNotice, setCustomerNotice] = useState('');
+  const [carrier, setCarrier] = useState<DomesticCarrier>('cj');
   const [isUpdating, setIsUpdating] = useState(false);
 
   const loadOrders = useCallback(async () => {
@@ -103,6 +110,7 @@ export default function AdminSourcingOrdersPage() {
     setInspectionNote(order.inspection_note || '');
     setAdminNote(order.admin_note || '');
     setCustomerNotice(order.customer_notice || '');
+    setCarrier(getDomesticCarrier(order.domestic_carrier));
   };
 
   const handleUpdate = async () => {
@@ -125,6 +133,7 @@ export default function AdminSourcingOrdersPage() {
         inspection_note: inspectionNote,
         admin_note: adminNote,
         customer_notice: customerNotice,
+        domestic_carrier: carrier,
       }),
     }).catch(() => null);
 
@@ -399,6 +408,9 @@ export default function AdminSourcingOrdersPage() {
                 ) : (
                   <p className="text-text-tertiary">배송지 정보가 없습니다.</p>
                 )}
+                {isWarehouseAddress(selectedOrder.shipping_address) && (
+                  <p className="text-xs text-text-secondary leading-relaxed mt-2 p-2 rounded-[var(--radius-sm)] bg-warning-5">{WAREHOUSE_ADDRESS_NOTICE}</p>
+                )}
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-text-primary mb-1">사업자</h3>
@@ -504,12 +516,28 @@ export default function AdminSourcingOrdersPage() {
               />
             </div>
 
-            <Input
-              label="국내 운송장 번호"
-              value={trackingNumber}
-              onChange={(e) => setTrackingNumber(e.target.value)}
-              placeholder="배송대행 주문서에 표시된 한국 운송장 번호"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-4">
+              <div>
+                <label htmlFor="order-carrier" className="text-sm font-medium text-muted mb-1.5 block">국내 택배사</label>
+                <select
+                  id="order-carrier"
+                  value={carrier}
+                  onChange={(e) => setCarrier(e.target.value as DomesticCarrier)}
+                  className={FIELD_CLASS}
+                >
+                  {(Object.keys(DOMESTIC_CARRIERS) as DomesticCarrier[]).map((c) => (
+                    <option key={c} value={c}>{DOMESTIC_CARRIERS[c].label}{DOMESTIC_CARRIERS[c].cod ? ' (착불)' : ''}</option>
+                  ))}
+                </select>
+              </div>
+              <Input
+                label="국내 운송장 번호"
+                value={trackingNumber}
+                onChange={(e) => setTrackingNumber(e.target.value)}
+                placeholder="배송대행 주문서에 표시된 한국 운송장 번호"
+              />
+            </div>
+            <p className="text-xs text-text-tertiary leading-relaxed -mt-2">{LARGE_CARGO_NOTICE}</p>
 
             <div>
               <label htmlFor="order-customer-notice" className="text-sm font-medium text-muted mb-1.5 block">
@@ -561,6 +589,7 @@ export default function AdminSourcingOrdersPage() {
             <p className="text-xs text-text-tertiary leading-relaxed p-3 rounded-[var(--radius-md)] bg-surface-soft">
               물류센터 보관 기한(지나면 자동 폐기): 미결제·출고 보류 {PARTNER_STORAGE_DAYS.unpaid}일 · 오류 입고 {PARTNER_STORAGE_DAYS.wrongArrival}일 · 재고 등록 {PARTNER_STORAGE_DAYS.stocked}일.
               국내 운송장은 대형·여러 상자일 때 출고 뒤 한 번 바뀔 수 있습니다. 번호를 고쳐 저장하면 고객에게 알림이 갑니다.
+              배송대행사 출고 기준: 한국 시각 09:30 전에 배송대행사 결제가 끝나면 당일 오전, 그 뒤면 다음 날 오전 출고. 출고된 뒤에는 보류할 수 없습니다.
             </p>
 
             <div className="flex gap-3 justify-end">

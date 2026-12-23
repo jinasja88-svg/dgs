@@ -102,6 +102,8 @@ The support chat (`SupportChatWidget` → `/api/chat`, admin side `/admin/chat` 
 - **결제는 두 번** — (1) 주문 시 상품 금액 + 국내 배송비 (`paymentId` = 주문번호). (2) 물류센터 입고·검수 뒤 관리자가 `intl_shipping_fee`를 넣고 단계를 `quote_sent`로 저장하면 고객 주문 상세에 결제 카드가 뜬다 (`paymentId` = `주문번호-INTL`, `intlPaymentId()`). `/api/checkout/confirm`과 포트원 웹훅 모두 `confirmIntlPayment()`(`src/lib/intl-payment.ts`)로 금액을 견적과 대조해 `quote_paid`로 넘기고 관리자에게 푸시한다. 결제 뒤에는 견적 금액을 못 바꾼다. 견적 후 30일(`INTL_QUOTE_PAYMENT_DAYS`, 파트너의 미결제 보관 기한) 안내가 화면·상담 AI에 나온다. 국제운송비 결제는 `ORDERS_PAUSED`와 무관하게 열려 있다.
 - **관리자** — `/admin/sourcing-orders`: 할 일 요약, 주문서 내보내기(`POST /api/admin/sourcing-orders/export`, UTF-8 BOM CSV, 상품 한 줄당 한 행, 내보낸 주문에 `exported_at`), 주문별 단계·중국 트래킹·파트너 주문서 번호·무게·검수 결과·견적·국내 운송장 입력(`PATCH /api/admin/sourcing-orders/[id]`, 단계가 바뀌면 `getOrderStagePush`로 고객 푸시). 새 주문이 결제되면 관리자에게 푸시가 간다.
 - **고객 안내** — 품절·가격 변동·옵션 변경처럼 고객 확인이 필요하면 관리자가 주문 모달의 "고객 안내"(`customer_notice`, 기본 문구 `CUSTOMER_NOTICE_TEMPLATES`)를 저장한다. 주문 상세 위쪽에 표시되고 푸시가 가며, 상담 AI 맥락에도 들어간다. 국내 운송장 번호를 바꿔 저장해도 푸시가 간다(대형·여러 상자는 출고 뒤 번호가 한 번 바뀔 수 있음). 고객용 주문 API는 `toCustomerOrder()`로 `admin_note`·파트너 주문서 번호·결제 키를 뺀다.
+- **국내 택배사** — `domestic_carrier`(cj 기본 / kyungdong / daesin / other, `DOMESTIC_CARRIERS`). 파트너 공지 기준: 세 변 합 160cm↑·한 변 1m↑·20kg↑·마대/이형 포장은 경동·대신택배 착불, 한 변 3m↑은 용달. 관리자가 모달에서 고르면 주문 상세에 택배사 이름과 착불 안내가 나온다(배송 조회 링크는 CJ만). 배송지가 쿠팡 등 물류센터로 보이면(`isWarehouseAddress`) 체크아웃·관리자 모달·주문서에 정식 수입신고 안내가 붙는다.
+- **파트너 사이트** — dongbag.co.kr의 요금표·주문서 엑셀 양식·이용안내는 회원 로그인 뒤에만 보인다. 공지 글(`Bbs_V.asp?sBbCode=1&sBbsSeq=…`)만 공개.
 - **고객 화면** — 체크아웃에서 국제 배송 방식(`shipping_method`: sea 7~15일 / air 2~5일) 선택, 주문 상세의 `OrderProgress`(5단계 + 현재 세부 단계 + 이력), 국제운송비 결제 카드, 검수 결과, 국내 운송장 배송 조회, "같은 상품 다시 담기".
 - **수입 주의 안내** — `src/lib/sourcing/import-rules.ts`: 상품명 키워드로 파트너 취급 불가 품목(배터리·드론·식물·이미테이션·희귀/천연·성분 미확인)과 인증·신고 대상(KC 전기/어린이, 식품용 기구, 식품, 화장품)을 상품 페이지·주문서·관리자 주문 모달·내보낸 주문서에 표시한다. 참고용 안내일 뿐 주문을 막지 않는다.
 - **공급자 실적** — 주문 항목에 `seller_id`(번역 전 판매자명)·`seller_name`을 저장하고, `get_seller_stats` RPC(service role) → `/api/sourcing/seller-stats`가 배송 완료 3건 이상인 공급자만 상품 페이지에 실적을 보여 준다.
@@ -251,7 +253,7 @@ Key tables beyond standard auth:
 | Table | Notes |
 |-------|-------|
 | `profiles` | `role` column + `preferred_categories text[]` (added manually) |
-| `sourcing_orders` | Order lifecycle; `items jsonb[]` column holds per-product details. Partner fulfilment columns (`fulfillment_stage`, `stage_history`, `shipping_method`, `partner_order_no`, `cn_tracking_number`, `weight_kg`, `inspection_*`, `intl_shipping_fee`, `intl_quoted_at`, `intl_paid_at`, `intl_payment_key`, `exported_at`) come from `20261223000000_partner_fulfillment.sql`; `customer_notice`, `customer_notice_at` from `20261224000000_order_customer_notice.sql` |
+| `sourcing_orders` | Order lifecycle; `items jsonb[]` column holds per-product details. Partner fulfilment columns (`fulfillment_stage`, `stage_history`, `shipping_method`, `partner_order_no`, `cn_tracking_number`, `weight_kg`, `inspection_*`, `intl_shipping_fee`, `intl_quoted_at`, `intl_paid_at`, `intl_payment_key`, `exported_at`) come from `20261223000000_partner_fulfillment.sql`; `customer_notice`, `customer_notice_at` from `20261224000000_order_customer_notice.sql`; `domestic_carrier` from `20261224010000_order_domestic_carrier.sql` |
 | `sourcing_wishlist_items` | Per-user wishlist; synced from localStorage on login |
 | `sourcing_reviews` | One review per order (UNIQUE on `order_id, user_id`); only insertable when order `status = 'delivered'` |
 | `search_history` | Keyword search log per user |

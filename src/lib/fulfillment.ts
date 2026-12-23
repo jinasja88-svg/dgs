@@ -190,6 +190,45 @@ export function appendStageHistory(history: unknown, step: string, at = new Date
   return [...list, { step, at }].slice(-40);
 }
 
+// ── 국내 택배사 ───────────────────────────────────────────────────────────────
+
+export type DomesticCarrier = 'cj' | 'kyungdong' | 'daesin' | 'other';
+
+/**
+ * 통관 후 국내 배송 택배사 (파트너 공지 기준).
+ * 세관 현장에서 CJ대한통운 기사가 물품을 보고 배송 가능 여부를 정한다. 세 변의 합 160cm 이상, 한 변 1m 이상,
+ * 20kg 이상, 마대·이형 포장은 경동택배·대신택배(착불)로 넘어가고, 한 변 3m 이상은 용달로 바뀔 수 있다.
+ */
+export const DOMESTIC_CARRIERS: Record<DomesticCarrier, { label: string; cod: boolean; trackingUrl: ((no: string) => string) | null }> = {
+  cj: { label: 'CJ대한통운', cod: false, trackingUrl: (no) => `https://trace.cjlogistics.com/next/tracking.html?wblNo=${encodeURIComponent(no)}` },
+  kyungdong: { label: '경동택배', cod: true, trackingUrl: null },
+  daesin: { label: '대신택배', cod: true, trackingUrl: null },
+  other: { label: '기타(화물·용달)', cod: true, trackingUrl: null },
+};
+
+export function isDomesticCarrier(value: unknown): value is DomesticCarrier {
+  return value === 'cj' || value === 'kyungdong' || value === 'daesin' || value === 'other';
+}
+
+/** 저장된 값이 없으면 CJ대한통운으로 본다 */
+export function getDomesticCarrier(value: unknown): DomesticCarrier {
+  return isDomesticCarrier(value) ? value : 'cj';
+}
+
+/** 대형·중량 화물 안내 (고객 화면·상담 AI 공용) */
+export const LARGE_CARGO_NOTICE =
+  '세 변의 합이 160cm 이상이거나 한 변이 1m 이상, 무게 20kg 이상인 화물은 CJ대한통운 대신 경동택배·대신택배로 배송될 수 있고, 이 경우 국내 배송비는 받으실 때 내는 착불입니다.';
+
+/** 쿠팡 물류센터처럼 창고로 보이는 배송지 — 개인 통관이 안 되고 정식 수입신고(과세) 대상이다 */
+export function isWarehouseAddress(address?: { address?: string | null; detail_address?: string | null; name?: string | null } | null): boolean {
+  if (!address) return false;
+  const text = `${address.address || ''} ${address.detail_address || ''} ${address.name || ''}`;
+  return /쿠팡|로켓그로스|풀필먼트|물류센터|fulfillment/i.test(text);
+}
+
+export const WAREHOUSE_ADDRESS_NOTICE =
+  '배송지가 쿠팡 등 물류센터 주소로 보입니다. 물류센터 주소로 가는 화물은 판매용으로 보아 정식 수입신고와 관세·부가세 납부 대상이 되며, 통관이 늦어지거나 추가 비용이 생길 수 있습니다. 입고 전에 쿠팡 쪽 입고 조건도 확인해 주세요.';
+
 // ── 고객 응답에서 빼는 내부 값 ────────────────────────────────────────────────
 
 const INTERNAL_ORDER_FIELDS = ['admin_note', 'partner_order_no', 'exported_at', 'intl_payment_key', 'payment_key'] as const;
