@@ -18,6 +18,9 @@ export interface Dimensions {
   height: number;
 }
 
+/** 파트너 통관수수료 안내: 사업자통관 수수료 (전자상거래 물류 기준, LCL 은 33,000원). 모든 주문이 사업자 통관이다 */
+export const BUSINESS_CUSTOMS_FEE = 22000;
+
 type Band = readonly [limit: number, fee: number];
 
 /** 해운 무게 할증: "초과 ~ 이하" 구간. [이 무게 이하, 추가 금액] — 4kg 이하는 없음, 25kg 초과는 표 밖 */
@@ -26,7 +29,7 @@ const SEA_WEIGHT_SURCHARGE: readonly Band[] = [[4, 0], [5, 500], [10, 1000], [15
 /** 해운·항공 공통 부피 할증: 세 변의 합(cm) "초과 ~ 이하" 구간 — 80cm 이하는 없음, 230cm 초과는 표 밖 */
 const SIZE_SURCHARGE: readonly Band[] = [[80, 0], [100, 500], [120, 1000], [140, 2400], [160, 3000], [190, 12000], [230, 16000]];
 
-/** 항공 무게 할증: "이상 ~ 미만" 구간. [이 무게 미만, 추가 금액] — 2kg 미만은 없음, 100kg 이상은 표 밖 */
+/** 항공 무게 할증: 배송비용안내 표는 "이상 ~ 미만", CJ 할증료 안내 이미지는 "초과 ~ 이하"로 적혀 있어 정수 kg 에서만 다르다. 높은 쪽(이상 ~ 미만)을 쓴다. [이 무게 미만, 추가 금액] — 2kg 미만은 없음, 100kg 이상은 표 밖 */
 const AIR_WEIGHT_SURCHARGE: readonly Band[] = (() => {
   const bands: Band[] = [[2, 0]];
   for (let kg = 3; kg <= 15; kg++) bands.push([kg, (kg - 2) * 500]); // 2~3kg 500 … 14~15kg 6,500
@@ -55,7 +58,9 @@ export interface QuoteResult {
   sideSum: number | null;
   /** 무게나 크기가 할증료 표를 벗어남 — 경동·대신 화물 택배(착불) 대상일 수 있다 */
   oversize: boolean;
-  /** 기본 운송비 + 할증. 요율표를 벗어나면 null */
+  /** 사업자통관 수수료 */
+  customsFee: number;
+  /** 기본 운송비 + 할증 + 통관 수수료. 요율표를 벗어나면 null */
   fee: number | null;
 }
 
@@ -81,7 +86,8 @@ export function quoteIntlShipping(rates: IntlRate[], method: 'sea' | 'air', actu
   return {
     ...surcharges,
     baseFee,
-    fee: baseFee === null ? null : baseFee + surcharges.weightSurcharge + surcharges.sizeSurcharge,
+    customsFee: BUSINESS_CUSTOMS_FEE,
+    fee: baseFee === null ? null : baseFee + surcharges.weightSurcharge + surcharges.sizeSurcharge + BUSINESS_CUSTOMS_FEE,
   };
 }
 

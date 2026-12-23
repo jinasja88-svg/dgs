@@ -84,14 +84,15 @@ export function buildPartnerOrderSheets(orders: PartnerSheetOrder[]): XlsxSheet[
         bundle,
         method,
         2, // 수동결제: 무게 측정 뒤 고객에게 견적을 받고 결제한다
-        address.name,
+        // 사업자 통관은 수취인란에 상호가 있어야 한다 (파트너 통관수수료 안내)
+        registration && business.company_name ? business.company_name : address.name,
         address.phone,
         address.postal_code,
         fullAddress,
         registration ? 2 : 1,
         registration,
         centerNote,
-        '', // 국내택배 요청사항: 받지 않는다
+        registration && business.company_name && address.name ? `받는 분: ${address.name}` : '',
         customs?.code,
         'www.1688.com',
         order.order_number,

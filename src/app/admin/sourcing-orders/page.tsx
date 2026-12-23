@@ -681,7 +681,7 @@ export default function AdminSourcingOrdersPage() {
                         ? '측정 무게를 넣으면 요율표로 금액을 계산합니다.'
                         : quote.fee === null || quote.baseFee === null
                           ? '요율표 범위를 벗어나는 무게입니다. 배송대행사 견적을 직접 입력해 주세요.'
-                          : `운송비 ${formatPrice(quote.baseFee)}${quote.weightSurcharge ? ` + 무게 할증 ${formatPrice(quote.weightSurcharge)}` : ''}${quote.sizeSurcharge ? ` + 부피 할증 ${formatPrice(quote.sizeSurcharge)} (세 변 합 ${quote.sideSum}cm)` : ''} = ${formatPrice(quote.fee)}${quote.oversize ? ' · 할증료 표를 벗어나는 크기·무게입니다 (화물 택배 착불 대상인지 확인)' : ''}`}
+                          : `운송비 ${formatPrice(quote.baseFee)}${quote.weightSurcharge ? ` + 무게 할증 ${formatPrice(quote.weightSurcharge)}` : ''}${quote.sizeSurcharge ? ` + 부피 할증 ${formatPrice(quote.sizeSurcharge)} (세 변 합 ${quote.sideSum}cm)` : ''} + 사업자통관 수수료 ${formatPrice(quote.customsFee)} = ${formatPrice(quote.fee)}${quote.oversize ? ' · 할증료 표를 벗어나는 크기·무게입니다 (화물 택배 착불 대상인지 확인)' : ''}`}
                   </p>
                   {quote && quote.fee !== null && (
                     <Button size="sm" variant="secondary" onClick={() => setIntlFee(String(quote.fee))}>이 금액 넣기</Button>
@@ -779,6 +779,10 @@ export default function AdminSourcingOrdersPage() {
 
             <ul className="text-xs text-text-tertiary leading-relaxed p-3 rounded-[var(--radius-md)] bg-surface-soft space-y-1.5 list-disc pl-7">
               <li>물류센터 보관 기한(지나면 자동 폐기): 미결제·출고 보류 {PARTNER_STORAGE_DAYS.unpaid}일 · 오류 입고 {PARTNER_STORAGE_DAYS.wrongArrival}일 · 재고 등록 {PARTNER_STORAGE_DAYS.stocked}일.</li>
+              <li>보관 기한이 지난 화물은 1파렛트(110×110×200cm)당 하루 2,000원(부가세 별도)의 보관료가 붙습니다.</li>
+              <li>통관 추가 비용(발생 시 견적에 반영): 원산지증명서 28,000원 · 목록배제 5,000원 · 적하정정 12,000원 · 카톤 분할 5,500원 · 폐기 5,500원 · 국내 회수·재발송 6,000원(CJ) · 신고 내용이 실제와 다르면 과태료 8만~10만 원. 검역 수수료·보세창고료는 실비.</li>
+              <li>사업자 통관은 수취인에 상호가 적혀야 하고 모든 물품에 원산지 표시가 있어야 합니다. 주문서에는 상호가 수취인으로 들어갑니다.</li>
+              <li>도서산간 추가 운임은 지역별로 3,000~8,000원입니다(제주 3,000원, 우도 6,000원, 추자·신안 7,000원 등, 착불 불가). 주문 때 받은 3,000원보다 많으면 차액을 견적에 더해 주세요.</li>
               <li>국내 운송장은 대형·여러 상자일 때 출고 뒤 한 번 바뀔 수 있습니다. 번호를 고쳐 저장하면 고객에게 알림이 갑니다.</li>
               <li>파손·분실 보상: 배송대행사는 유료 보험에 든 건, 또는 포장 보강 같은 부가 서비스를 쓰고도 파손·분실된 건만 운송사에 보상을 청구해 줍니다(파손면책 품목 제외). 깨지기 쉬운 상품은 주문서 요청사항에 보험·포장 보강을 적어 주세요.</li>
               <li>배송대행사 출고 기준: 한국 시각 09:30 전에 배송대행사 결제가 끝나면 당일 오전, 그 뒤면 다음 날 오전 출고. 출고된 뒤에는 보류할 수 없습니다.</li>
@@ -815,7 +819,7 @@ export default function AdminSourcingOrdersPage() {
             ))}
           </div>
           <p className="text-xs text-text-tertiary leading-relaxed">
-            동백인터내셔널 배송비용안내의 부가세 포함 금액입니다 (100kg까지). 무게 할증(해운 4kg 초과, 항공 2kg 이상)과 부피 할증(세 변의 합 80cm 초과)은 견적 계산 때 자동으로 더합니다. 구매 수수료, 부가 서비스, 관·부가세는 들어 있지 않으니 견적에 따로 더해 주세요.
+            동백인터내셔널 배송비용안내의 부가세 포함 금액입니다 (100kg까지). 무게 할증(해운 4kg 초과, 항공 2kg 이상)과 부피 할증(세 변의 합 80cm 초과), 사업자통관 수수료 22,000원은 견적 계산 때 자동으로 더합니다. 구매 수수료, 부가 서비스, 관·부가세, 도서산간 추가 운임은 들어 있지 않으니 견적에 따로 더해 주세요.
           </p>
           <div className="flex gap-3 justify-end">
             <Button variant="tertiary" onClick={() => setRatesOpen(false)}>닫기</Button>
