@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { clearBuyNow, clearCart } from '@/lib/cart';
 import { parseIntlPaymentId } from '@/lib/fulfillment';
+import { parseReleasePaymentId } from '@/lib/stock-release';
 
 function SuccessContent() {
   const router = useRouter();
@@ -22,7 +23,10 @@ function SuccessContent() {
   const source = searchParams.get('source');
   // 국제운송비(견적) 추가 결제: paymentId 가 주문번호-INTL 이거나, 주문 상세에서 확인을 마치고 ?kind=intl 로 들어온다
   const intlOrderNumber = paymentId ? parseIntlPaymentId(paymentId) : null;
-  const isIntl = !!intlOrderNumber || searchParams.get('kind') === 'intl' || source === 'intl';
+  // 보관 재고 출고분 운송비 결제 (주문번호-REL{순번}) 도 같은 완료 화면을 쓴다
+  const releaseOrderNumber = paymentId ? parseReleasePaymentId(paymentId)?.orderNumber ?? null : null;
+  const isIntl =
+    !!intlOrderNumber || !!releaseOrderNumber || searchParams.get('kind') === 'intl' || source === 'intl' || source === 'release';
   // 결제 정보 없이 이 주소만 열면 '결제 완료'를 보여주지 않는다
   const hasPaymentContext = !!paymentId || !!errorCode || (confirmed && !!orderId);
 
@@ -39,7 +43,7 @@ function SuccessContent() {
       return;
     }
 
-    const failOrder = intlOrderNumber || paymentId;
+    const failOrder = intlOrderNumber || releaseOrderNumber || paymentId;
     const failUrl = (message: string) =>
       `/checkout/fail?${failOrder ? `order=${encodeURIComponent(failOrder)}&` : ''}${isIntl ? 'kind=intl&' : ''}message=${encodeURIComponent(message)}`;
 
@@ -71,7 +75,7 @@ function SuccessContent() {
           router.replace(failUrl('결제 확인 중 네트워크 오류가 발생했습니다. 주문 내역에서 결제 상태를 확인해주세요.'));
         });
     }
-  }, [paymentId, confirmed, errorCode, errorMessage, router, source, hasPaymentContext, intlOrderNumber, isIntl]);
+  }, [paymentId, confirmed, errorCode, errorMessage, router, source, hasPaymentContext, intlOrderNumber, releaseOrderNumber, isIntl]);
 
   if (state === 'confirming' || !hasPaymentContext) {
     return (

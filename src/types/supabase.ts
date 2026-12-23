@@ -957,6 +957,7 @@ export type Database = {
           shipping_method: string
           stage_history: NonNullable<Json>
           status: string
+          stock_hold: boolean
           terms_agreed: Json | null
           total_cny: number
           total_krw: number
@@ -999,6 +1000,7 @@ export type Database = {
           shipping_method?: string
           stage_history?: NonNullable<Json>
           status?: string
+          stock_hold?: boolean
           terms_agreed?: Json | null
           total_cny?: number
           total_krw?: number
@@ -1040,6 +1042,7 @@ export type Database = {
           shipping_method?: string
           stage_history?: NonNullable<Json>
           status?: string
+          stock_hold?: boolean
           terms_agreed?: Json | null
           total_cny?: number
           total_krw?: number
@@ -1177,6 +1180,78 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      stock_releases: {
+        Row: {
+          created_at: string
+          domestic_carrier: string | null
+          exported_at: string | null
+          fee_krw: number | null
+          id: string
+          items: NonNullable<Json>
+          note: string | null
+          order_id: string
+          paid_at: string | null
+          payment_key: string | null
+          quoted_at: string | null
+          release_no: number
+          shipping_address: NonNullable<Json>
+          shipping_method: string
+          status: string
+          tracking_number: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          domestic_carrier?: string | null
+          exported_at?: string | null
+          fee_krw?: number | null
+          id?: string
+          items: NonNullable<Json>
+          note?: string | null
+          order_id: string
+          paid_at?: string | null
+          payment_key?: string | null
+          quoted_at?: string | null
+          release_no: number
+          shipping_address: NonNullable<Json>
+          shipping_method?: string
+          status?: string
+          tracking_number?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          domestic_carrier?: string | null
+          exported_at?: string | null
+          fee_krw?: number | null
+          id?: string
+          items?: NonNullable<Json>
+          note?: string | null
+          order_id?: string
+          paid_at?: string | null
+          payment_key?: string | null
+          quoted_at?: string | null
+          release_no?: number
+          shipping_address?: NonNullable<Json>
+          shipping_method?: string
+          status?: string
+          tracking_number?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_releases_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "sourcing_orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       subscription_payments: {
         Row: {

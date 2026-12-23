@@ -3,6 +3,8 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { getPortonePayment, isAcceptedPortoneChannel, portoneMethodLabel, verifyPortoneWebhook } from '@/lib/portone';
 import { parseIntlPaymentId } from '@/lib/fulfillment';
 import { confirmIntlPayment } from '@/lib/intl-payment';
+import { parseReleasePaymentId } from '@/lib/stock-release';
+import { confirmReleasePayment } from '@/lib/release-payment';
 import { sendPushToAdmins } from '@/lib/push';
 
 /**
@@ -51,6 +53,17 @@ export async function POST(request: NextRequest) {
   if (intlOrderNumber) {
     if (payment.status !== 'PAID') return NextResponse.json({ ok: true, skipped: true });
     const result = await confirmIntlPayment(intlOrderNumber, payment);
+    if (!result.ok && result.status >= 500) {
+      return NextResponse.json({ error: 'update failed' }, { status: 500 });
+    }
+    return NextResponse.json(result.ok ? { ok: true } : { ok: true, flagged: result.flagged ?? 'rejected' });
+  }
+
+  // 보관 재고 출고분 운송비 결제 — 국제운송비와 같게 처리한다
+  const releaseRef = parseReleasePaymentId(paymentId);
+  if (releaseRef) {
+    if (payment.status !== 'PAID') return NextResponse.json({ ok: true, skipped: true });
+    const result = await confirmReleasePayment(releaseRef.orderNumber, releaseRef.releaseNo, payment);
     if (!result.ok && result.status >= 500) {
       return NextResponse.json({ error: 'update failed' }, { status: 500 });
     }

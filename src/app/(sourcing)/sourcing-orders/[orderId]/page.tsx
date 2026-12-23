@@ -14,6 +14,7 @@ import Button from '@/components/ui/Button';
 import { formatPrice, formatDate } from '@/lib/utils';
 import OrderItemImage from '@/components/sourcing/OrderItemImage';
 import OrderProgress from '@/components/sourcing/OrderProgress';
+import StockReleasePanel from '@/components/sourcing/StockReleasePanel';
 import { addToCart } from '@/lib/cart';
 import {
   DOMESTIC_CARRIERS,
@@ -437,6 +438,8 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
         )}
       </div>
 
+      {order.stock_hold && order.status !== 'pending' && order.status !== 'cancelled' && <StockReleasePanel order={order} />}
+
       {/* Price Summary — service fee is rolled into product unit price (margin-included) */}
       <div className="bg-white border border-border rounded-[var(--radius-lg)] p-6 mb-6">
         <h2 className="text-sm font-semibold mb-4">결제 정보</h2>
@@ -465,10 +468,15 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
                 </span>
               </span>
             ) : (
-              <span className="text-text-secondary">입고 후 견적</span>
+              <span className="text-text-secondary">{order.stock_hold ? '출고 신청마다 견적' : '입고 후 견적'}</span>
             )}
           </div>
-          {!hasIntlQuote && (
+          {!hasIntlQuote && order.stock_hold && (
+            <p className="text-xs text-text-secondary leading-relaxed">
+              국제운송비와 통관비는 위 금액에 포함되어 있지 않습니다. 보관 주문은 출고를 신청할 때마다 그 출고분의 무게·부피로 견적을 올려 드리고, 결제하시면 출고됩니다.
+            </p>
+          )}
+          {!hasIntlQuote && !order.stock_hold && (
             <p className="text-xs text-text-secondary leading-relaxed">
               국제운송비와 통관비는 위 금액에 포함되어 있지 않습니다. 상품이 중국 물류센터에 입고되어 무게·부피가 확인되면 이 화면에 견적을 올려 드리고, 결제하시면 출고됩니다. {VOLUME_SURCHARGE_FREE}
             </p>
@@ -482,6 +490,12 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
         <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-sm">
           <dt className="text-text-tertiary">주문일</dt>
           <dd>{formatDate(order.created_at)}</dd>
+          {order.stock_hold && (
+            <>
+              <dt className="text-text-tertiary">받는 방식</dt>
+              <dd>물류센터 보관 후 나눠 받기</dd>
+            </>
+          )}
           {order.rocket_growth && (
             <>
               <dt className="text-text-tertiary">입고 방식</dt>

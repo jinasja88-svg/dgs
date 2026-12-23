@@ -1,11 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Download, ExternalLink } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
+import StockHoldPanel from '@/components/admin/StockHoldPanel';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import { formatPrice, formatDate, formatDateShort, getSourcingStatusLabel } from '@/lib/utils';
@@ -37,13 +39,20 @@ const STATUS_OPTIONS: SourcingOrderStatus[] = ['pending', 'paid', 'purchasing', 
 const FIELD_CLASS =
   'w-full px-3.5 py-3 border border-hairline rounded-[var(--radius-sm)] text-base text-ink bg-canvas placeholder:text-muted-soft focus:outline-none focus:border-ink';
 
+interface PendingRelease {
+  id: string;
+  release_no: number;
+  status: 'requested' | 'paid';
+  sourcing_orders: { order_number: string } | null;
+}
+
 /** 관리자가 다음에 할 일 한 줄 */
 function nextAction(order: SourcingOrder): string | null {
   if (order.status === 'paid') return order.exported_at ? '1688 주문 후 단계 변경' : '주문서 내보내기';
   if (order.status !== 'purchasing') return null;
   switch (order.fulfillment_stage) {
     case 'warehouse_in':
-      return '국제운송비 견적 입력';
+      return order.stock_hold ? '보관 중 · 출고 신청 처리' : '국제운송비 견적 입력';
     case 'quote_sent':
       return '고객 결제 대기';
     case 'quote_paid':
@@ -112,6 +121,15 @@ export default function AdminSourcingOrdersPage() {
   useEffect(() => {
     loadRates();
   }, [loadRates]);
+
+  // 보관 재고 출고 신청 중 처리할 것 (견적 대기 · 결제 완료 후 출고 대기)
+  const { data: pendingReleases = [] } = useQuery<PendingRelease[]>({
+    queryKey: ['admin-stock-releases-pending'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/stock-releases');
+      return res.ok ? res.json() : [];
+    },
+  });
 
   const openRates = () => {
     setRateText({ sea: formatRateLines(rates, 'sea'), air: formatRateLines(rates, 'air') });
@@ -244,7 +262,7 @@ export default function AdminSourcingOrdersPage() {
   };
 
   const notExportedCount = orders.filter((o) => o.status === 'paid' && !o.exported_at).length;
-  const quoteNeededCount = orders.filter((o) => o.status === 'purchasing' && o.fulfillment_stage === 'warehouse_in').length;
+  const quoteNeededCount = orders.filter((o) => o.status === 'purchasing' && o.fulfillment_stage === 'warehouse_in' && !o.stock_hold).length;
   const quoteWaitingCount = orders.filter((o) => isIntlPaymentDue(o)).length;
 
   // 배송대행 파트너의 엑셀대량등록 양식(.xlsx) 또는 내부 확인용 CSV. 선택이 없으면 아직 내보내지 않은 결제 완료 주문 전부.
@@ -340,6 +358,28 @@ export default function AdminSourcingOrdersPage() {
           </div>
         ))}
       </div>
+
+      {pendingReleases.length > 0 && (
+        <div className="bg-white rounded-[var(--radius-lg)] shadow-card px-4 py-3 mb-5 text-sm">
+          <p className="font-semibold text-text-primary">
+            보관 재고 출고 신청 — 견적 대기 {pendingReleases.filter((r) => r.status === 'requested').length}건 · 출고 대기 {pendingReleases.filter((r) => r.status === 'paid').length}건
+          </p>
+          <ul className="flex flex-wrap gap-2 mt-2">
+            {pendingReleases.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => setSearchOrderNumber(r.sourcing_orders?.order_number || '')}
+                  className="min-h-9 px-3 rounded-full border border-border text-xs text-text-primary hover:border-ink transition-colors"
+                >
+                  {r.sourcing_orders?.order_number} · {r.release_no}차 · {r.status === 'requested' ? '견적 필요' : '출고 필요'}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-text-tertiary mt-2">주문번호를 누르면 아래 목록에서 그 주문만 보입니다. 주문 창의 “물류센터 보관” 상자에서 처리합니다.</p>
+        </div>
+      )}
 
       {/* 필터 영역 */}
       <div className="flex flex-wrap gap-3 mb-4">
@@ -484,7 +524,11 @@ export default function AdminSourcingOrdersPage() {
                         />
                       </td>
                       <td className="px-3 py-3">
-                        <p className="font-medium whitespace-nowrap">{order.order_number}</p>
+                        <p className="font-medium whitespace-nowrap">
+                          {order.order_number}
+                          {order.stock_hold && <span className="ml-1.5 text-xs font-normal text-text-secondary">보관</span>}
+                          {order.rocket_growth && <span className="ml-1.5 text-xs font-normal text-text-secondary">로켓</span>}
+                        </p>
                         <p className="text-xs text-text-tertiary truncate max-w-[200px]">
                           {order.items[0]?.title}
                           {order.items.length > 1 ? ` 외 ${order.items.length - 1}건` : ''}
@@ -574,6 +618,12 @@ export default function AdminSourcingOrdersPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {selectedOrder.stock_hold && (
+                <StockHoldPanel
+                  order={selectedOrder}
+                  onItemsSaved={(items) => setSelectedOrder((prev) => (prev && prev.id === selectedOrder.id ? { ...prev, items } : prev))}
+                />
               )}
               {selectedOrder.rocket_growth && (
                 <div className="mt-3 p-3 rounded-[var(--radius-md)] bg-surface-soft">

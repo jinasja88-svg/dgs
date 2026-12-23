@@ -98,7 +98,9 @@ export default function OrderProgress({ order }: { order: SourcingOrder }) {
       <div className="mt-4 p-4 bg-surface-soft rounded-[var(--radius-md)]" role="status">
         <p className="text-sm font-semibold text-text-primary">{stage?.label ?? getSourcingStatusLabel(order.status)}</p>
         <p className="text-sm text-text-secondary mt-1 leading-relaxed">
-          {stage?.description ?? STATUS_DESCRIPTION[order.status]}
+          {order.stock_hold && order.status === 'purchasing' && order.fulfillment_stage === 'warehouse_in'
+            ? '물류센터에 입고되어 보관 중입니다. 아래 “보관 재고 · 출고 신청”에서 받을 수량만큼 출고를 신청해 주세요.'
+            : stage?.description ?? STATUS_DESCRIPTION[order.status]}
         </p>
         {method && order.status !== 'delivered' && order.fulfillment_stage !== 'kr_delivery' && (
           <p className="text-xs text-text-tertiary mt-2">

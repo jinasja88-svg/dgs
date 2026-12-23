@@ -214,6 +214,8 @@ export interface SourcingOrder {
   shipping_method?: 'sea' | 'air' | 'lcl' | null;
   /** 쿠팡 로켓그로스 입고 대행 신청 */
   rocket_growth?: boolean | null;
+  /** 물류센터 보관 후 나눠 받기 (출고 신청은 stock_releases) */
+  stock_hold?: boolean | null;
   /** 파트너(배송대행) 주문서 번호 */
   partner_order_no?: string | null;
   /** 중국 내 택배 트래킹 번호 */
@@ -260,6 +262,8 @@ export interface SourcingOrderItem {
   /** 쿠팡 로켓그로스 입고 신청 시: 쿠팡 상품 바코드와 라벨에 찍을 상품명 */
   rocket_barcode?: string;
   rocket_label_name?: string;
+  /** 보관 주문: 파트너 재고 등록 뒤에 받은 재고번호 (관리자 입력) */
+  stock_no?: string;
 }
 
 /** B2B 결제 시 입력하는 주문자 사업자 정보 (필수) */

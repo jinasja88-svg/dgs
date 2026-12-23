@@ -17,7 +17,7 @@ import { openPostcodeSearch } from '@/lib/daum-postcode';
 import { payForOrder, getOrderAmount, getOrderName, type PayableOrder } from '@/lib/checkout-payment';
 import Button from '@/components/ui/Button';
 import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE, ORDERS_PAUSED_TITLE } from '@/lib/ordering';
-import { LARGE_CARGO_NOTICE, SHIPPING_METHODS, VOLUME_SURCHARGE_FREE, WAREHOUSE_ADDRESS_NOTICE, isWarehouseAddress, type ShippingMethod } from '@/lib/fulfillment';
+import { LARGE_CARGO_NOTICE, SHIPPING_METHODS, VOLUME_SURCHARGE_FREE, WAREHOUSE_ADDRESS_NOTICE, isWarehouseAddress, PARTNER_STORAGE_DAYS, type ShippingMethod } from '@/lib/fulfillment';
 import { getImportNotices } from '@/lib/sourcing/import-rules';
 import type { SourcingCartItem, BusinessInfo } from '@/types';
 
@@ -70,6 +70,8 @@ export default function CheckoutPage() {
   const [requestNote, setRequestNote] = useState('');
   // 쿠팡 로켓그로스 입고 대행: 상품별 쿠팡 바코드와 라벨 상품명 (키 = product_id:sku_id)
   const [rocketGrowth, setRocketGrowth] = useState(false);
+  // 물류센터 보관 후 나눠 받기 (로켓그로스 입고와 함께 쓸 수 없다)
+  const [stockHold, setStockHold] = useState(false);
   const [rocketInfo, setRocketInfo] = useState<Record<string, { barcode: string; label: string }>>({});
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -310,7 +312,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       // 1) 주문 생성 (결제 실패 후 재시도면 기존 pending 주문 재사용 — 단, 입력값을 고쳤으면 새로 만든다)
-      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod, packingReinforce, insuranceRequested, requestNote, rocketGrowth, rocketGrowth ? rocketInfo : null]);
+      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod, packingReinforce, insuranceRequested, requestNote, rocketGrowth, rocketGrowth ? rocketInfo : null, stockHold]);
       let order = pendingOrder;
       if (order && order.fingerprint !== fingerprint) {
         // 이전 주문은 결제되지 않은 채 남으므로 취소해 둔다 (실패해도 새 주문 진행에는 영향 없음)
@@ -350,6 +352,7 @@ export default function CheckoutPage() {
             insurance_requested: insuranceRequested,
             request_note: requestNote,
             rocket_growth: rocketGrowth,
+            stock_hold: stockHold && !rocketGrowth,
             shipping_address: submittedShippingAddress,
             save_shipping_address:
               !selectedAddress && saveManualAddress,
@@ -757,6 +760,43 @@ export default function CheckoutPage() {
             </section>
           )}
 
+          {/* 물류센터 보관 후 나눠 받기 */}
+          <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
+            <h2 className="text-sm font-semibold mb-1">물류센터 보관 후 나눠 받기 <span className="font-normal text-muted">(선택)</span></h2>
+            <p className="text-xs text-body mb-3 leading-relaxed">
+              한 번에 많이 주문해 두고, 물류센터에 보관하면서 필요한 수량만큼 여러 번에 나눠 받을 수 있습니다.
+            </p>
+            <label
+              htmlFor="opt-stock-hold"
+              className={`flex items-start gap-3 min-h-11 p-3 border rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
+                stockHold ? 'border-ink bg-surface-soft' : 'border-hairline hover:border-ink'
+              }`}
+            >
+              <input
+                id="opt-stock-hold"
+                type="checkbox"
+                checked={stockHold}
+                onChange={(e) => {
+                  setStockHold(e.target.checked);
+                  if (e.target.checked) setRocketGrowth(false);
+                }}
+                className="w-5 h-5 mt-0.5 flex-shrink-0 accent-[var(--color-primary)]"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-ink">보관해 두고 나눠 받기</span>
+                <span className="block text-xs text-body mt-0.5 leading-relaxed">입고·검수가 끝나면 주문 상세에서 받을 수량과 배송지를 정해 출고를 신청합니다.</span>
+              </span>
+            </label>
+            {stockHold && (
+              <ul className="mt-3 text-xs text-body leading-relaxed list-disc pl-5 space-y-1">
+                <li>국제운송비는 출고를 신청할 때마다 그 출고분의 무게·부피로 견적을 내고, 결제하시면 출고됩니다.</li>
+                <li>보관은 입고일부터 {PARTNER_STORAGE_DAYS.stocked}일까지입니다. 그 뒤에도 남은 상품에는 보관료가 청구되거나 폐기될 수 있으니 기한 안에 모두 출고해 주세요.</li>
+                <li>아래에 입력한 배송지는 기본 배송지로 쓰이고, 출고를 신청할 때 다른 주소로 바꿀 수 있습니다.</li>
+                <li>쿠팡 로켓그로스 입고와는 함께 신청할 수 없습니다.</li>
+              </ul>
+            )}
+          </section>
+
           {/* 쿠팡 로켓그로스 입고 대행 */}
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
             <h2 className="text-sm font-semibold mb-1">쿠팡 로켓그로스 입고 <span className="font-normal text-muted">(선택)</span></h2>
@@ -773,7 +813,10 @@ export default function CheckoutPage() {
                 id="opt-rocket"
                 type="checkbox"
                 checked={rocketGrowth}
-                onChange={(e) => setRocketGrowth(e.target.checked)}
+                onChange={(e) => {
+                  setRocketGrowth(e.target.checked);
+                  if (e.target.checked) setStockHold(false);
+                }}
                 className="w-5 h-5 mt-0.5 flex-shrink-0 accent-[var(--color-primary)]"
               />
               <span className="min-w-0">

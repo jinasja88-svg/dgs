@@ -48,10 +48,13 @@ const SERVICE = {
   basicInspection: 2, // 기본검수 (무료, 입고 사진)
   outerAirCap: 35, // 외부에어캡포장 (실비)
   fragileSticker: 70, // 취급주의 스티커 (개당 100원)
+  toStock: 105, // 입고후 재고전환 (보관 후 나눠 출고)
 } as const;
 
 export interface PartnerSheetOrder {
   rocket_growth?: boolean | null;
+  /** 물류센터 보관 후 나눠 받기 */
+  stock_hold?: boolean | null;
   order_number: string;
   items: SourcingOrderItem[] | null;
   shipping_address: unknown;
@@ -76,11 +79,13 @@ export function buildPartnerOrderSheets(orders: PartnerSheetOrder[]): XlsxSheet[
     const fullAddress = [address.address, address.detail_address].filter(Boolean).join(', ');
     const services: number[] = [SERVICE.basicInspection];
     if (order.packing_reinforce) services.push(SERVICE.outerAirCap, SERVICE.fragileSticker);
+    if (order.stock_hold) services.push(SERVICE.toStock);
 
     for (const item of order.items ?? []) {
       const fragile = getImportNotices({ title: item.title }).some((n) => n.id === 'fragile');
       const customs = guessCustomsItem(item.title || '');
       const centerNote = [
+        order.stock_hold ? '입고 후 재고로 보관 (나눠 출고)' : '',
         order.packing_reinforce ? '포장 보강 요청' : fragile ? '깨지기 쉬운 상품' : '',
         order.request_note || '',
       ].filter(Boolean).join(' / ');
@@ -197,4 +202,70 @@ export function buildRocketOrderSheet(order: PartnerSheetOrder): XlsxSheet[] {
     ]);
   });
   return [{ name: '신청', rows, widths: [12, 16, 16, 15, 9, 40, 14, 28, 12, 10, 40, 20, 8, 7, 10, 30, 40, 18, 9, 36, 18, 8, 10, 10] }];
+}
+
+/**
+ * 동백 "재고 출고신청" 엑셀 양식 (StockDeliveryUpload_20250826.xlsx, 17개 열).
+ * 보관 주문의 출고 신청 1건 = 묶음번호 1개, 상품(재고번호)마다 한 줄.
+ * 재고번호는 파트너 재고 등록 뒤에 나오는 번호(S…)로, 관리자가 주문 창에서 상품마다 적어 둔다.
+ */
+export const RELEASE_SHEET_HEADERS = [
+  '묶음번호',
+  '예치금 자동결제\n( 자동결제 = 1, 수동결제 = 2 )',
+  '수취인(한글)',
+  '휴대폰 번호',
+  '우편번호',
+  '수취인 주소',
+  '수취인 상세주소',
+  '통관구분(개인:1 사업자:2)',
+  '통관고유부호',
+  '센터 요청사항',
+  '배송요청사항',
+  '재고번호',
+  '수량',
+  '간이통관\n(본인체크)\nY/N',
+  '부가서비스',
+  '안심케어가입\n(가입내용확인 필수)\n(가입: Y, 미가입시 공란)',
+  '가입내용확인\n(확인: Y)\n공란시 안심케어가입 불가',
+] as const;
+
+export interface ReleaseSheetEntry {
+  order_number: string;
+  release_no: number;
+  note?: string | null;
+  shipping_address: unknown;
+  business_info: unknown;
+  /** 출고 줄: 재고번호와 수량 */
+  lines: { stock_no: string; quantity: number }[];
+}
+
+export function buildReleaseSheet(entries: ReleaseSheetEntry[]): XlsxSheet[] {
+  const rows: XlsxCell[][] = [[...RELEASE_SHEET_HEADERS]];
+  entries.forEach((entry, index) => {
+    const address = (entry.shipping_address ?? {}) as Partial<ShippingAddress>;
+    const business = (entry.business_info ?? {}) as Partial<BusinessInfo>;
+    const registration = (business.registration_number || '').trim();
+    for (const line of entry.lines) {
+      rows.push([
+        index + 1,
+        2, // 수동결제
+        registration && business.company_name ? business.company_name : address.name,
+        address.phone,
+        address.postal_code,
+        address.address,
+        address.detail_address,
+        registration ? 2 : 1,
+        registration,
+        [`주문번호 ${entry.order_number} · ${entry.release_no}차 출고`, entry.note || ''].filter(Boolean).join(' / '),
+        registration && business.company_name && address.name ? `받는 분: ${address.name}` : '',
+        line.stock_no,
+        line.quantity,
+        'N',
+        '',
+        '',
+        '',
+      ]);
+    }
+  });
+  return [{ name: 'Sheet1', rows, widths: [9, 12, 14, 15, 9, 36, 20, 10, 18, 36, 20, 12, 7, 9, 12, 12, 12] }];
 }

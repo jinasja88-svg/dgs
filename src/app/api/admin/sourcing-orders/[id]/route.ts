@@ -34,7 +34,7 @@ export async function PATCH(
   const admin = createAdminClient();
   const { data: current } = await admin
     .from('sourcing_orders')
-    .select('status, fulfillment_stage, stage_history, intl_shipping_fee, intl_quoted_at, intl_paid_at, tracking_number, customer_notice')
+    .select('status, fulfillment_stage, stage_history, intl_shipping_fee, intl_quoted_at, intl_paid_at, tracking_number, customer_notice, stock_hold')
     .eq('id', id)
     .single();
   if (!current) return NextResponse.json({ error: '주문을 찾을 수 없습니다.' }, { status: 404 });
@@ -119,6 +119,9 @@ export async function PATCH(
   let pushSent = 0;
   if (stageChanged) {
     const message =
+      (current.stock_hold && option.stage === 'warehouse_in'
+        ? { title: '물류센터 보관 시작', body: `주문 ${updated.order_number} 상품이 입고되어 보관 중입니다. 주문 상세에서 받을 수량만큼 출고를 신청해 주세요.` }
+        : null) ||
       (option.stage && getOrderStagePush(option.stage, updated.order_number)) ||
       (option.status !== current.status ? getOrderStatusPush(updated.status, updated.order_number) : null);
     if (message) {

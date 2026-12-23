@@ -5,6 +5,8 @@ import { getPortonePayment, isAcceptedPortoneChannel, portoneMethodLabel } from 
 import { parseIntlPaymentId } from '@/lib/fulfillment';
 import { confirmIntlPayment } from '@/lib/intl-payment';
 import { sendPushToAdmins } from '@/lib/push';
+import { parseReleasePaymentId } from '@/lib/stock-release';
+import { confirmReleasePayment } from '@/lib/release-payment';
 
 /**
  * 포트원 V2 결제 승인 확인.
@@ -40,6 +42,18 @@ export async function POST(request: NextRequest) {
     const result = await confirmIntlPayment(intlOrderNumber, intlPayment, user.id);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ success: true, status: 'intl_paid', kind: 'intl', orderNumber: result.orderNumber });
+  }
+
+  // 보관 재고 출고분 운송비 결제: paymentId = 주문번호-REL{순번}
+  const releaseRef = parseReleasePaymentId(paymentId);
+  if (releaseRef) {
+    const releasePayment = await getPortonePayment(paymentId);
+    if (!releasePayment) {
+      return NextResponse.json({ error: '결제 정보를 확인할 수 없습니다.' }, { status: 502 });
+    }
+    const result = await confirmReleasePayment(releaseRef.orderNumber, releaseRef.releaseNo, releasePayment, user.id);
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ success: true, status: 'release_paid', kind: 'release', orderNumber: result.orderNumber });
   }
 
   // 1) 주문 조회 (본인 주문만)
