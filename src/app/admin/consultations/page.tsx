@@ -133,7 +133,7 @@ export default function AdminConsultationsPage() {
               onClick={() => setFilter(f.key)}
               aria-pressed={filter === f.key}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm whitespace-nowrap border transition-colors',
+                'inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full text-sm whitespace-nowrap border transition-colors',
                 filter === f.key
                   ? 'bg-text-primary text-white border-text-primary'
                   : 'bg-white text-text-secondary border-border hover:border-text-secondary'

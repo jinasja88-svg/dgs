@@ -25,7 +25,7 @@ const variantStyles: Record<Variant, string> = {
 };
 
 const sizeStyles: Record<Size, string> = {
-  sm: 'px-4 py-2 text-sm',
+  sm: 'px-4 py-2 text-sm min-h-9',
   md: 'px-5 py-2.5 text-[15px]',
   lg: 'px-6 py-3 text-base h-12',
 };

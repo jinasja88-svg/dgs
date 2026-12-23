@@ -87,7 +87,7 @@ export default function AdminSettlementPage() {
       <div className="flex items-center gap-3 mb-6">
         <button
           onClick={prevMonth}
-          className="p-1.5 rounded-[var(--radius-md)] border border-border hover:bg-surface-soft transition-colors"
+          className="p-2.5 rounded-[var(--radius-md)] border border-border hover:bg-surface-soft transition-colors"
         >
           <ChevronLeft className="w-4 h-4 text-text-secondary" />
         </button>
@@ -96,7 +96,7 @@ export default function AdminSettlementPage() {
         </span>
         <button
           onClick={nextMonth}
-          className="p-1.5 rounded-[var(--radius-md)] border border-border hover:bg-surface-soft transition-colors"
+          className="p-2.5 rounded-[var(--radius-md)] border border-border hover:bg-surface-soft transition-colors"
         >
           <ChevronRight className="w-4 h-4 text-text-secondary" />
         </button>

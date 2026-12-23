@@ -88,7 +88,7 @@ export default function ApiMonitorPage() {
         <h1 className="text-2xl font-bold text-text-primary">API 모니터링</h1>
         <button
           onClick={() => load(period)}
-          className="flex items-center gap-1.5 text-sm text-text-secondary hover:text-primary transition-colors"
+          className="flex items-center gap-1.5 min-h-10 px-2 -mr-2 text-sm text-text-secondary hover:text-primary transition-colors"
         >
           <RefreshCw className="w-4 h-4" /> 새로고침
         </button>
@@ -100,7 +100,7 @@ export default function ApiMonitorPage() {
           <button
             key={p}
             onClick={() => setPeriod(p)}
-            className={`px-4 py-1.5 text-sm rounded-[var(--radius-md)] font-medium transition-colors ${
+            className={`px-4 py-2 min-h-9 text-sm rounded-[var(--radius-md)] font-medium transition-colors ${
               period === p ? 'bg-white text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'
             }`}
           >

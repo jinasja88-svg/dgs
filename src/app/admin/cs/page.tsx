@@ -153,7 +153,7 @@ export default function AdminCSPage() {
           onClick={() => setActiveTab('inquiries')}
           className={
             activeTab === 'inquiries'
-              ? 'bg-white shadow-sm text-primary px-4 py-1.5 rounded-[var(--radius-md)] text-sm font-medium'
+              ? 'bg-white shadow-sm text-primary px-4 py-2 min-h-9 rounded-[var(--radius-md)] text-sm font-medium'
               : 'px-4 py-1.5 text-sm text-text-secondary'
           }
         >
@@ -163,7 +163,7 @@ export default function AdminCSPage() {
           onClick={() => setActiveTab('returns')}
           className={
             activeTab === 'returns'
-              ? 'bg-white shadow-sm text-primary px-4 py-1.5 rounded-[var(--radius-md)] text-sm font-medium'
+              ? 'bg-white shadow-sm text-primary px-4 py-2 min-h-9 rounded-[var(--radius-md)] text-sm font-medium'
               : 'px-4 py-1.5 text-sm text-text-secondary'
           }
         >

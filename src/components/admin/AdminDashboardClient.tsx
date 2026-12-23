@@ -184,7 +184,7 @@ export default function AdminDashboardClient() {
         <div className="bg-white rounded-[var(--radius-lg)] p-5 shadow-card">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-text-primary">오늘 API 호출 현황</h2>
-            <Link href="/admin/api-monitor" className="text-xs text-primary hover:underline flex items-center gap-0.5">
+            <Link href="/admin/api-monitor" className="text-xs text-primary hover:underline flex items-center gap-0.5 min-h-9 px-1 -mr-1">
               상세보기 <ChevronRight className="w-3 h-3" />
             </Link>
           </div>
@@ -225,7 +225,7 @@ export default function AdminDashboardClient() {
       <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border-light">
           <h2 className="text-sm font-semibold text-text-primary">최근 소싱 주문</h2>
-          <Link href="/admin/sourcing-orders" className="text-xs text-primary hover:underline flex items-center gap-0.5">
+          <Link href="/admin/sourcing-orders" className="text-xs text-primary hover:underline flex items-center gap-0.5 min-h-9 px-1 -mr-1">
             전체보기 <ChevronRight className="w-3 h-3" />
           </Link>
         </div>

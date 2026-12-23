@@ -64,7 +64,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
               key={x.key}
               href={href(x.key)}
               aria-current={x.key === f ? 'page' : undefined}
-              className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-sm ${
+              className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-sm ${
                 x.key === f ? 'border-primary bg-primary text-white' : 'border-hairline bg-white text-text-secondary hover:border-primary'
               }`}
             >

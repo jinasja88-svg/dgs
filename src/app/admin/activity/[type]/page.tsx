@@ -63,7 +63,7 @@ export default async function ActivityPage({
               key={t}
               href={`/admin/activity/${t}${date ? `?date=${date}` : ''}`}
               aria-current={t === type ? 'page' : undefined}
-              className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-sm ${
+              className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-sm ${
                 t === type ? 'border-primary bg-primary text-white' : 'border-hairline bg-white text-text-secondary hover:border-primary'
               }`}
             >

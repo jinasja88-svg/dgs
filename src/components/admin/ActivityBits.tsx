@@ -59,7 +59,7 @@ export function AdminHeader({ title, sub, back = '/admin', backLabel }: { title:
   return (
     <div className="mb-5 md:mb-6">
       {back && (
-        <Link href={back} className="mb-3 inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary">
+        <Link href={back} className="mb-1 inline-flex min-h-10 items-center gap-1 text-sm text-text-secondary hover:text-text-primary">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           {backLabel ?? (back === '/admin' ? '대시보드' : '뒤로')}
         </Link>
