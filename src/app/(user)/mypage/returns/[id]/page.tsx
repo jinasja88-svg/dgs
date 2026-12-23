@@ -147,7 +147,7 @@ export default function ReturnDetailPage({
 
       {/* Info grid */}
       <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 mb-4">
-        <dl className="grid grid-cols-3 gap-3 sm:gap-4">
+        <dl className="grid grid-cols-[auto_1fr_auto] gap-x-5 gap-y-3 sm:gap-x-8">
           <div>
             <dt className="text-xs text-text-tertiary mb-1">신청 유형</dt>
             <dd className="text-sm font-medium text-text-primary">
@@ -162,7 +162,7 @@ export default function ReturnDetailPage({
           </div>
           <div>
             <dt className="text-xs text-text-tertiary mb-1">신청일</dt>
-            <dd className="text-sm font-medium text-text-primary">
+            <dd className="text-sm font-medium text-text-primary whitespace-nowrap">
               {formatDate(returnData.created_at)}
             </dd>
           </div>
@@ -181,7 +181,7 @@ export default function ReturnDetailPage({
       {returnData.refund_amount != null && (
         <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 mb-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-text-primary">환불 예정 금액</span>
+            <span className="text-sm font-medium text-text-primary">{returnData.status === 'completed' ? '환불 금액' : '환불 예정 금액'}</span>
             <span className="text-base font-bold text-success-60">
               {formatPrice(returnData.refund_amount)}
             </span>

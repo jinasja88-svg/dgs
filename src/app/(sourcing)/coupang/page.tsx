@@ -424,14 +424,17 @@ export default function CoupangPage() {
             className="w-24 px-2 py-1.5 border border-border-light rounded-[var(--radius-md)] text-sm"
           />
 
-          <span className="text-text-tertiary font-medium text-xs ml-3">월판매:</span>
-          <input
-            type="number"
-            value={minSales}
-            onChange={(e) => { setMinSales(e.target.value); setPage(1); }}
-            placeholder="최소 판매량"
-            className="w-28 px-2 py-1.5 border border-border-light rounded-[var(--radius-md)] text-sm"
-          />
+          {/* 라벨과 입력이 줄바꿈으로 떨어지지 않게 묶는다 */}
+          <span className="inline-flex items-center gap-2 sm:ml-3">
+            <span className="text-text-tertiary font-medium text-xs">월판매:</span>
+            <input
+              type="number"
+              value={minSales}
+              onChange={(e) => { setMinSales(e.target.value); setPage(1); }}
+              placeholder="최소 판매량"
+              className="w-28 px-2 py-1.5 border border-border-light rounded-[var(--radius-md)] text-sm"
+            />
+          </span>
         </div>
 
         {/* 배송 옵션 */}
@@ -520,7 +523,7 @@ export default function CoupangPage() {
                   ) : <ArrowUpDown className="w-3 h-3 opacity-30" />}
                 </span>
               </th>
-              <th className="px-3 py-2.5 text-left font-medium text-text-tertiary">주요키워드</th>
+              <th className="px-3 py-2.5 text-left font-medium text-text-tertiary whitespace-nowrap">주요키워드</th>
               <th className="px-3 py-2.5 text-left font-medium text-text-tertiary">카테고리</th>
               {SORT_OPTIONS.map((opt) => (
                 <th

@@ -459,7 +459,7 @@ export default function CheckoutPage() {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm text-ink line-clamp-1">{item.title}</p>
+                    <p className="text-sm text-ink line-clamp-2">{item.title}</p>
                     <p className="text-xs text-muted">
                       {item.sku_name ? `${item.sku_name} · ` : ''}{formatPrice(item.price_krw)} × {item.quantity.toLocaleString('ko-KR')}개
                     </p>
@@ -608,6 +608,14 @@ export default function CheckoutPage() {
             )}
           </section>
 
+          {/* 물류센터 주소 안내 — 배송지 바로 아래에 둔다 */}
+          {warehouseAddress && (
+            <section className="bg-warning-5 border border-warning/30 rounded-[var(--radius-md)] p-5" role="status">
+              <h2 className="text-sm font-semibold mb-1">배송지를 확인해 주세요</h2>
+              <p className="text-xs text-body leading-relaxed">{WAREHOUSE_ADDRESS_NOTICE}</p>
+            </section>
+          )}
+
           {/* 국제 배송 방식 */}
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
             <h2 className="text-sm font-semibold mb-1">국제 배송 방식</h2>
@@ -640,13 +648,6 @@ export default function CheckoutPage() {
             </div>
             <p className="text-xs text-body mt-3 leading-relaxed">{VOLUME_SURCHARGE_FREE} {LARGE_CARGO_NOTICE}</p>
           </section>
-
-          {warehouseAddress && (
-            <section className="bg-warning-5 border border-warning/30 rounded-[var(--radius-md)] p-5" role="status">
-              <h2 className="text-sm font-semibold mb-1">배송지를 확인해 주세요</h2>
-              <p className="text-xs text-body leading-relaxed">{WAREHOUSE_ADDRESS_NOTICE}</p>
-            </section>
-          )}
 
           {importNotices.length > 0 && (
             <section className="bg-warning-5 border border-warning/30 rounded-[var(--radius-md)] p-5" aria-label="수입 주의 안내">

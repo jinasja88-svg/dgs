@@ -217,7 +217,7 @@ export default function CartPage() {
                           {formatPrice(item.price_krw * item.quantity)}
                         </p>
                         <p className="text-xs text-muted">
-                          ¥{(item.price_cny * item.quantity).toFixed(2)}
+                          ¥{(item.price_cny * item.quantity).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}
                         </p>
                       </div>
                       <button
@@ -245,7 +245,7 @@ export default function CartPage() {
                 <span className="text-muted">상품 금액</span>
                 <div className="text-right">
                   <p>{formatPrice(subtotal)}</p>
-                  <p className="text-xs text-muted">¥{subtotalCny.toFixed(2)}</p>
+                  <p className="text-xs text-muted">¥{subtotalCny.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}</p>
                 </div>
               </div>
               <div className="flex justify-between">

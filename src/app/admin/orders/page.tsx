@@ -30,7 +30,7 @@ export default function AdminOrdersPage() {
       ) : (
         <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm whitespace-nowrap">
               <thead className="bg-surface-soft">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문번호</th>

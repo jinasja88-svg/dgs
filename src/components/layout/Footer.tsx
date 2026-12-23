@@ -96,7 +96,7 @@ export default function Footer() {
         </div>
 
         {/* 하단: 카피라이트 */}
-        <div className="pt-5 text-center">
+        <div className="pt-5 pb-14 md:pb-0 text-center">
           <p className="text-[11px] text-text-tertiary">
             Copyright © {new Date().getFullYear()} 주식회사네이처발란스. All Rights Reserved.
           </p>

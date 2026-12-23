@@ -414,11 +414,11 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
             <div key={i} className="flex items-center gap-3">
               <OrderItemImage src={item.image} className="w-14 h-14" />
               <div className="flex-1 min-w-0">
-                <Link href={`/shop/${item.product_id}`} className="block text-sm font-medium truncate hover:underline">{item.title}</Link>
+                <Link href={`/shop/${item.product_id}`} className="text-sm font-medium line-clamp-2 hover:underline">{item.title}</Link>
                 {item.sku_name && <p className="text-xs text-text-tertiary">{item.sku_name}</p>}
                 <p className="text-xs text-text-tertiary">수량: {item.quantity.toLocaleString('ko-KR')}개</p>
               </div>
-              <div className="text-right text-sm">
+              <div className="text-right text-sm flex-shrink-0">
                 <p className="font-medium">{formatPrice(item.price_krw * item.quantity)}</p>
                 <p className="text-xs text-text-tertiary">¥{(item.price_cny * item.quantity).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}</p>
               </div>

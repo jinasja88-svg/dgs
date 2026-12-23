@@ -49,18 +49,19 @@ export default function DetailPagePreview({
       {/* ── 01. HERO (어텐션) ── */}
       <section className="relative">
         {/* 배경 이미지 */}
-        <div className="aspect-[16/9] bg-gray-900 overflow-hidden relative">
+        {/* 좁은 화면에서는 16:9 높이에 문구·버튼이 다 들어가지 않아 내용 높이에 맞춘다 */}
+        <div className="relative flex min-h-[56.25vw] sm:min-h-0 sm:aspect-[16/9] bg-gray-900 overflow-hidden">
           {product.images[0] ? (
             <img
               src={proxyImg(product.images[0])}
               alt={product.title}
-              className="w-full h-full object-cover opacity-60"
+              className="absolute inset-0 w-full h-full object-cover opacity-60"
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-primary to-primary-70" />
+            <div className="absolute inset-0 bg-gradient-to-br from-primary to-primary-70" />
           )}
           {/* 오버레이 텍스트 */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
+          <div className="relative w-full flex flex-col items-center justify-center px-6 sm:px-8 py-8 text-center">
             {content.hero.urgency_badge && (
               <span className="inline-block px-4 py-1.5 bg-red-500 text-white text-xs font-bold rounded-full mb-4">
                 {content.hero.urgency_badge}
@@ -85,7 +86,7 @@ export default function DetailPagePreview({
                 update('hero', { ...content.hero, headline_options: updated });
               }}
               as="h1"
-              className="text-2xl md:text-4xl font-bold text-white leading-tight drop-shadow-lg"
+              className="text-2xl md:text-4xl font-bold text-white leading-tight drop-shadow-lg break-keep"
             />
             <EditableText
               value={content.hero.subheadline}
@@ -370,11 +371,11 @@ export default function DetailPagePreview({
           <p className="text-sm text-text-tertiary mb-1">판매가</p>
           <div className="flex items-baseline gap-3">
             <span className="text-3xl font-bold text-primary">{formatPrice(product.price_krw)}</span>
-            <span className="text-sm text-text-tertiary line-through">¥{product.price_cny}</span>
+            <span className="text-sm text-text-tertiary">¥{product.price_cny}</span>
           </div>
           {product.min_order && product.min_order > 1 && (
             <p className="text-xs text-text-tertiary mt-2">
-              최소주문 {product.min_order}개 | 개당 {formatPrice(Math.round(product.price_krw / product.min_order))}
+              최소 주문 {product.min_order.toLocaleString('ko-KR')}개
             </p>
           )}
         </div>
@@ -400,8 +401,8 @@ export default function DetailPagePreview({
                         <span className="text-text-primary">{sku.name}</span>
                       </div>
                     </td>
-                    <td className="text-right py-3 px-4 font-medium text-primary">{formatPrice(sku.price_krw)}</td>
-                    <td className="text-right py-3 px-4 text-text-tertiary">{sku.stock}개</td>
+                    <td className="text-right py-3 px-4 font-medium text-primary whitespace-nowrap">{formatPrice(sku.price_krw)}</td>
+                    <td className="text-right py-3 px-4 text-text-tertiary whitespace-nowrap">{sku.stock.toLocaleString('ko-KR')}개</td>
                   </tr>
                 ))}
               </tbody>
@@ -571,7 +572,7 @@ export default function DetailPagePreview({
       {/* ── 푸터 ── */}
       <div className="px-6 py-6 bg-gray-100 text-center">
         <p className="text-xs text-text-tertiary">
-          재고 {product.stock}개{product.min_order && product.min_order > 1 ? ` | 최소주문 ${product.min_order}개` : ''}
+          재고 {product.stock.toLocaleString('ko-KR')}개{product.min_order && product.min_order > 1 ? ` | 최소주문 ${product.min_order}개` : ''}
         </p>
         <p className="text-sm font-medium text-primary mt-1">딸깍소싱을 통해 안전하게 구매하세요</p>
       </div>

@@ -67,12 +67,12 @@ export default function SourcingOrdersPage() {
               href={`/sourcing-orders/${order.id}`}
               className="block bg-white border border-border rounded-[var(--radius-lg)] p-5 hover:shadow-card-hover transition-shadow"
             >
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-medium text-text-primary">{order.order_number}</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-sm font-medium text-text-primary whitespace-nowrap">{order.order_number}</span>
                   <Badge status={order.status} />
                 </div>
-                <span className="text-xs text-text-tertiary">{formatDate(order.created_at)}</span>
+                <span className="text-xs text-text-tertiary whitespace-nowrap">{formatDate(order.created_at)}</span>
               </div>
               <div className="flex items-center gap-3">
                 <OrderItemImage src={order.items[0]?.image} className="w-12 h-12" />
@@ -88,18 +88,16 @@ export default function SourcingOrdersPage() {
                     )}
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-text-primary">
-                    {formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}
-                  </p>
-                  {order.status === 'pending' && (
-                    <p className="text-xs font-medium text-primary-active mt-0.5">결제 대기 · 눌러서 결제</p>
-                  )}
-                  {isIntlPaymentDue(order) && (
-                    <p className="text-xs font-medium text-primary-active mt-0.5">국제운송비 {formatPrice(order.intl_shipping_fee!)} 결제 대기</p>
-                  )}
-                </div>
+                <p className="flex-shrink-0 text-sm font-bold text-text-primary">
+                  {formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}
+                </p>
               </div>
+              {order.status === 'pending' && (
+                <p className="text-xs font-medium text-primary-active mt-2 text-right">결제 대기 · 눌러서 결제</p>
+              )}
+              {isIntlPaymentDue(order) && (
+                <p className="text-xs font-medium text-primary-active mt-2 text-right">국제운송비 {formatPrice(order.intl_shipping_fee!)} 결제 대기 · 눌러서 결제</p>
+              )}
             </Link>
           ))}
         </div>

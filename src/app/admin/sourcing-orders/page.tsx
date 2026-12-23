@@ -8,7 +8,7 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
-import { formatPrice, formatDate, getSourcingStatusLabel } from '@/lib/utils';
+import { formatPrice, formatDate, formatDateShort, getSourcingStatusLabel } from '@/lib/utils';
 import {
   CUSTOMER_NOTICE_TEMPLATES,
   DOMESTIC_CARRIERS,
@@ -31,8 +31,9 @@ import type { SourcingOrder, SourcingOrderStatus } from '@/types';
 
 const STATUS_OPTIONS: SourcingOrderStatus[] = ['pending', 'paid', 'purchasing', 'shipping', 'delivered', 'cancelled'];
 
+// ui/Input 과 같은 높이·모서리 (같은 줄에 나란히 놓인다)
 const FIELD_CLASS =
-  'w-full px-3 py-2.5 border border-border rounded-[var(--radius-md)] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20';
+  'w-full px-3.5 py-3 border border-hairline rounded-[var(--radius-sm)] text-base text-ink bg-canvas placeholder:text-muted-soft focus:outline-none focus:border-ink';
 
 /** 관리자가 다음에 할 일 한 줄 */
 function nextAction(order: SourcingOrder): string | null {
@@ -271,19 +272,94 @@ export default function AdminSourcingOrdersPage() {
           {searchOrderNumber || filterStatus ? '조건에 맞는 주문이 없습니다.' : '주문이 없습니다.'}
         </p>
       ) : (
-        <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
+        <>
+        {/* 모바일: 카드 목록 (표는 가로로 넘쳐 '관리' 버튼이 가려진다) */}
+        <ul className="md:hidden space-y-3">
+          {filteredOrders.map((order) => {
+            const exportable = order.status !== 'pending' && order.status !== 'cancelled';
+            const todo = nextAction(order);
+            const hasQuote = typeof order.intl_shipping_fee === 'number' && order.intl_shipping_fee > 0;
+            return (
+              <li key={order.id} className="bg-white rounded-[var(--radius-lg)] shadow-card p-4">
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={checked.has(order.id)}
+                    disabled={!exportable}
+                    onChange={() => toggleChecked(order.id)}
+                    aria-label={`${order.order_number} 주문서에 포함`}
+                    className="mt-0.5 w-5 h-5 flex-shrink-0 accent-[var(--color-primary)] disabled:opacity-30"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="text-sm font-medium whitespace-nowrap">{order.order_number}</p>
+                      <Badge status={order.status} />
+                    </div>
+                    <p className="text-xs text-text-tertiary truncate mt-1">
+                      {order.items[0]?.title}
+                      {order.items.length > 1 ? ` 외 ${order.items.length - 1}건` : ''}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="tertiary" className="flex-shrink-0 whitespace-nowrap" onClick={() => openEditModal(order)}>
+                    관리
+                  </Button>
+                </div>
+                {(todo || order.customer_notice || order.status === 'purchasing' || order.status === 'shipping') && (
+                  <p className="text-xs mt-3 leading-relaxed">
+                    {(order.status === 'purchasing' || order.status === 'shipping') && (
+                      <span className="text-text-secondary">{getProgressLabel(order, getSourcingStatusLabel)}</span>
+                    )}
+                    {todo && <span className="font-medium text-primary-active">{order.status === 'paid' ? '' : ' · '}{todo}</span>}
+                    {order.customer_notice && <span className="text-text-tertiary"> · 고객 안내 등록됨</span>}
+                  </p>
+                )}
+                <dl className="mt-3 pt-3 border-t border-border-light grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                  <div>
+                    <dt className="text-text-tertiary">상품 결제</dt>
+                    <dd className="text-sm mt-0.5">{formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-text-tertiary">국제운송비</dt>
+                    <dd className="text-sm mt-0.5">
+                      {hasQuote ? (
+                        <>
+                          {formatPrice(order.intl_shipping_fee!)}{' '}
+                          <span className={`text-xs ${order.intl_paid_at ? 'text-success-60' : 'text-primary-active'}`}>
+                            {order.intl_paid_at ? '결제 완료' : '결제 대기'}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-text-tertiary">-</span>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-text-tertiary">주문일</dt>
+                    <dd className="text-sm mt-0.5">{formatDateShort(order.created_at)}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-text-tertiary">국내 운송장</dt>
+                    <dd className="text-sm mt-0.5 break-all">{order.tracking_number || '-'}</dd>
+                  </div>
+                </dl>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="hidden md:block bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[960px]">
+            <table className="w-full text-sm min-w-[900px]">
               <thead className="bg-surface-soft">
                 <tr>
                   <th className="px-3 py-3 w-10"><span className="sr-only">선택</span></th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">주문번호</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">진행 단계</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">상품 결제</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">국제운송비</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">주문일</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">국내 운송장</th>
-                  <th className="px-4 py-3 text-right font-medium text-text-tertiary whitespace-nowrap">관리</th>
+                  <th className="px-3 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">주문번호</th>
+                  <th className="px-3 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">진행 단계</th>
+                  <th className="px-3 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">상품 결제</th>
+                  <th className="px-3 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">국제운송비</th>
+                  <th className="px-3 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">주문일</th>
+                  <th className="px-3 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">국내 운송장</th>
+                  <th className="px-3 py-3 text-right font-medium text-text-tertiary whitespace-nowrap">관리</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
@@ -302,14 +378,14 @@ export default function AdminSourcingOrdersPage() {
                           className="w-4 h-4 accent-[var(--color-primary)] disabled:opacity-30"
                         />
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="font-medium">{order.order_number}</p>
-                        <p className="text-xs text-text-tertiary truncate max-w-[220px]">
+                      <td className="px-3 py-3">
+                        <p className="font-medium whitespace-nowrap">{order.order_number}</p>
+                        <p className="text-xs text-text-tertiary truncate max-w-[200px]">
                           {order.items[0]?.title}
                           {order.items.length > 1 ? ` 외 ${order.items.length - 1}건` : ''}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge status={order.status} />
                           {(order.status === 'purchasing' || order.status === 'shipping') && (
@@ -319,8 +395,8 @@ export default function AdminSourcingOrdersPage() {
                         {todo && <p className="text-xs font-medium text-primary-active mt-1 whitespace-nowrap">{todo}</p>}
                         {order.customer_notice && <p className="text-xs text-text-tertiary mt-1 whitespace-nowrap">고객 안내 등록됨</p>}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">{formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-3 whitespace-nowrap">{formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}</td>
+                      <td className="px-3 py-3 whitespace-nowrap">
                         {typeof order.intl_shipping_fee === 'number' && order.intl_shipping_fee > 0 ? (
                           <>
                             {formatPrice(order.intl_shipping_fee)}
@@ -332,10 +408,10 @@ export default function AdminSourcingOrdersPage() {
                           <span className="text-text-tertiary">-</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-text-tertiary whitespace-nowrap">{formatDate(order.created_at)}</td>
-                      <td className="px-4 py-3 text-text-tertiary whitespace-nowrap">{order.tracking_number || '-'}</td>
-                      <td className="px-4 py-3 text-right">
-                        <Button size="sm" variant="tertiary" onClick={() => openEditModal(order)}>
+                      <td className="px-3 py-3 text-text-tertiary whitespace-nowrap">{formatDateShort(order.created_at)}</td>
+                      <td className="px-3 py-3 text-text-tertiary whitespace-nowrap">{order.tracking_number || '-'}</td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <Button size="sm" variant="tertiary" className="whitespace-nowrap" onClick={() => openEditModal(order)}>
                           관리
                         </Button>
                       </td>
@@ -346,6 +422,7 @@ export default function AdminSourcingOrdersPage() {
             </table>
           </div>
         </div>
+        </>
       )}
 
       <Modal
@@ -359,7 +436,7 @@ export default function AdminSourcingOrdersPage() {
             {/* 주문 내용 */}
             <section>
               <h3 className="text-sm font-semibold text-text-primary mb-2">주문 상품</h3>
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {selectedOrder.items.map((item, i) => (
                   <li key={i} className="text-sm flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -568,7 +645,7 @@ export default function AdminSourcingOrdersPage() {
                 id="order-customer-notice"
                 value={customerNotice}
                 onChange={(e) => setCustomerNotice(e.target.value)}
-                rows={3}
+                rows={5}
                 maxLength={1000}
                 placeholder="품절·가격 변동·옵션 변경처럼 고객 확인이 필요한 일을 적어 주세요. 해결되면 지워 주세요."
                 className={`${FIELD_CLASS} resize-none`}
@@ -586,11 +663,11 @@ export default function AdminSourcingOrdersPage() {
               />
             </div>
 
-            <p className="text-xs text-text-tertiary leading-relaxed p-3 rounded-[var(--radius-md)] bg-surface-soft">
-              물류센터 보관 기한(지나면 자동 폐기): 미결제·출고 보류 {PARTNER_STORAGE_DAYS.unpaid}일 · 오류 입고 {PARTNER_STORAGE_DAYS.wrongArrival}일 · 재고 등록 {PARTNER_STORAGE_DAYS.stocked}일.
-              국내 운송장은 대형·여러 상자일 때 출고 뒤 한 번 바뀔 수 있습니다. 번호를 고쳐 저장하면 고객에게 알림이 갑니다.
-              배송대행사 출고 기준: 한국 시각 09:30 전에 배송대행사 결제가 끝나면 당일 오전, 그 뒤면 다음 날 오전 출고. 출고된 뒤에는 보류할 수 없습니다.
-            </p>
+            <ul className="text-xs text-text-tertiary leading-relaxed p-3 rounded-[var(--radius-md)] bg-surface-soft space-y-1.5 list-disc pl-7">
+              <li>물류센터 보관 기한(지나면 자동 폐기): 미결제·출고 보류 {PARTNER_STORAGE_DAYS.unpaid}일 · 오류 입고 {PARTNER_STORAGE_DAYS.wrongArrival}일 · 재고 등록 {PARTNER_STORAGE_DAYS.stocked}일.</li>
+              <li>국내 운송장은 대형·여러 상자일 때 출고 뒤 한 번 바뀔 수 있습니다. 번호를 고쳐 저장하면 고객에게 알림이 갑니다.</li>
+              <li>배송대행사 출고 기준: 한국 시각 09:30 전에 배송대행사 결제가 끝나면 당일 오전, 그 뒤면 다음 날 오전 출고. 출고된 뒤에는 보류할 수 없습니다.</li>
+            </ul>
 
             <div className="flex gap-3 justify-end">
               <Button variant="tertiary" onClick={() => setSelectedOrder(null)}>닫기</Button>

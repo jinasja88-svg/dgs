@@ -204,7 +204,7 @@ export default function AdminCSPage() {
           ) : (
             <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm whitespace-nowrap">
                   <thead className="bg-surface-soft">
                     <tr>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">번호</th>
@@ -213,7 +213,7 @@ export default function AdminCSPage() {
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">제목</th>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">상태</th>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">날짜</th>
-                      <th className="px-4 py-3 text-right font-medium text-text-tertiary">관리</th>
+                      <th className="px-4 py-3 text-right font-medium text-text-tertiary sticky right-0 bg-surface-soft">관리</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-light">
@@ -231,7 +231,7 @@ export default function AdminCSPage() {
                           <Badge status={inquiry.status} />
                         </td>
                         <td className="px-4 py-3 text-text-tertiary">{formatDate(inquiry.created_at)}</td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right sticky right-0 bg-white">
                           <Button size="sm" variant="tertiary" onClick={() => openInquiryModal(inquiry)}>
                             답변
                           </Button>
@@ -269,7 +269,7 @@ export default function AdminCSPage() {
           ) : (
             <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm whitespace-nowrap">
                   <thead className="bg-surface-soft">
                     <tr>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">번호</th>
@@ -278,7 +278,7 @@ export default function AdminCSPage() {
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">사유</th>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">상태</th>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">날짜</th>
-                      <th className="px-4 py-3 text-right font-medium text-text-tertiary">관리</th>
+                      <th className="px-4 py-3 text-right font-medium text-text-tertiary sticky right-0 bg-surface-soft">관리</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-light">
@@ -294,7 +294,7 @@ export default function AdminCSPage() {
                           <Badge status={ret.status} />
                         </td>
                         <td className="px-4 py-3 text-text-tertiary">{formatDate(ret.created_at)}</td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right sticky right-0 bg-white">
                           <Button size="sm" variant="tertiary" onClick={() => openReturnModal(ret)}>
                             처리
                           </Button>

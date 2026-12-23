@@ -100,7 +100,7 @@ export default function OrderProgress({ order }: { order: SourcingOrder }) {
         <p className="text-sm text-text-secondary mt-1 leading-relaxed">
           {stage?.description ?? STATUS_DESCRIPTION[order.status]}
         </p>
-        {method && order.status !== 'delivered' && (
+        {method && order.status !== 'delivered' && order.fulfillment_stage !== 'kr_delivery' && (
           <p className="text-xs text-text-tertiary mt-2">
             국제 배송: {method.label} ({method.leadTime} 소요, 통관 상황에 따라 달라질 수 있습니다)
           </p>
