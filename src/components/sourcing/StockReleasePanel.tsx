@@ -41,6 +41,17 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
     },
   });
 
+  // 한국 창고 보관료·출고비 안내 (관리자가 적어 둔 문구)
+  const { data: storageInfo } = useQuery<{ kr_storage_notice: string | null }>({
+    queryKey: ['storage-info'],
+    queryFn: async () => {
+      const res = await fetch('/api/sourcing/storage-info');
+      return res.ok ? res.json() : { kr_storage_notice: null };
+    },
+    enabled: order.stock_location === 'kr',
+    staleTime: 5 * 60_000,
+  });
+
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const [method, setMethod] = useState<'sea' | 'air'>(order.shipping_method === 'air' ? 'air' : 'sea');
   const [note, setNote] = useState('');
@@ -155,6 +166,9 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
           : `이 주문은 중국 물류센터에 보관해 두고 나눠 받는 주문입니다. 받을 수량만큼 출고를 신청하면 그 출고분의 국제운송비 견적을 올려 드리고, 결제하시면 출고됩니다. 보관은 입고일부터 ${PARTNER_STORAGE_DAYS.stocked}일까지입니다.`}
       </p>
 
+      {domestic && storageInfo?.kr_storage_notice && (
+        <p className="text-xs text-text-secondary leading-relaxed mb-4 p-3 rounded-[var(--radius-sm)] bg-surface-soft whitespace-pre-line break-words">{storageInfo.kr_storage_notice}</p>
+      )}
       <ul className="divide-y divide-border-light border-y border-border-light">
         {order.items.map((item, i) => (
           <li key={i} className="py-3 flex items-center gap-3">

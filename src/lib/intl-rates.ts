@@ -31,6 +31,10 @@ export interface PartnerTerms {
   rebate_active: boolean;
   /** B2B 협력 단가·대량/정기 물량 조건 메모 */
   b2b_note: string | null;
+  /** 한국 창고(군포) 보관: 국내 출고 1건 기본 출고비(원), 고객 안내 문구, 입고 처리 메모 */
+  kr_release_base_fee: number | null;
+  kr_storage_notice: string | null;
+  kr_inbound_note: string | null;
   updated_at: string | null;
 }
 
@@ -41,6 +45,9 @@ export const DEFAULT_PARTNER_TERMS: PartnerTerms = {
   shipping_rebate_rate: 0.04,
   rebate_active: false,
   b2b_note: null,
+  kr_release_base_fee: null,
+  kr_storage_notice: null,
+  kr_inbound_note: null,
   updated_at: null,
 };
 

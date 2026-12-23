@@ -42,7 +42,7 @@ export default function AdminSettlementPage() {
   // 파트너 거래 조건 (구매 수수료율·제휴 환급율·B2B 협의 메모). 비율 입력 칸은 % 단위 문자열
   const [terms, setTerms] = useState<PartnerTerms>(DEFAULT_PARTNER_TERMS);
   const [termsOpen, setTermsOpen] = useState(false);
-  const [termsForm, setTermsForm] = useState({ fee: '5', purchaseRebate: '2', shippingRebate: '4', active: false, note: '' });
+  const [termsForm, setTermsForm] = useState({ fee: '5', purchaseRebate: '2', shippingRebate: '4', active: false, note: '', krFee: '', krNotice: '', krInbound: '' });
   const [savingTerms, setSavingTerms] = useState(false);
   const pct = (rate: number) => String(Math.round(rate * 1000) / 10);
 
@@ -62,6 +62,9 @@ export default function AdminSettlementPage() {
       shippingRebate: pct(terms.shipping_rebate_rate),
       active: terms.rebate_active,
       note: terms.b2b_note || '',
+      krFee: terms.kr_release_base_fee !== null ? String(terms.kr_release_base_fee) : '',
+      krNotice: terms.kr_storage_notice || '',
+      krInbound: terms.kr_inbound_note || '',
     });
     setTermsOpen(true);
   };
@@ -78,6 +81,9 @@ export default function AdminSettlementPage() {
           shipping_rebate_rate: Number(termsForm.shippingRebate) / 100,
           rebate_active: termsForm.active,
           b2b_note: termsForm.note,
+          kr_release_base_fee: termsForm.krFee === '' ? null : Number(termsForm.krFee),
+          kr_storage_notice: termsForm.krNotice,
+          kr_inbound_note: termsForm.krInbound,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -256,6 +262,34 @@ export default function AdminSettlementPage() {
               value={termsForm.note}
               onChange={(e) => setTermsForm((prev) => ({ ...prev, note: e.target.value.slice(0, 2000) }))}
               placeholder="예: 월 출고 500kg 이상이면 해운 kg당 ○○원, 2027-01-01부터 적용"
+              className="w-full px-3 py-2 text-base border border-border rounded-[var(--radius-sm)] bg-white focus:outline-none focus:border-ink"
+            />
+            <p className="text-sm font-semibold text-text-primary mt-5 mb-1">한국 창고(군포) 보관 조건</p>
+            <p className="text-xs text-text-tertiary mb-3 leading-relaxed">동백과 정해지면 넣어 주세요. 기본 출고비는 국내 출고 신청의 견적 칸에 미리 채워지고, 고객 안내 문구는 체크아웃과 주문 상세에 그대로 보입니다.</p>
+            <label htmlFor="terms-kr-fee" className="block text-xs text-text-tertiary mb-1">국내 출고 1건 기본 출고비 (원)</label>
+            <input
+              id="terms-kr-fee"
+              inputMode="numeric"
+              value={termsForm.krFee}
+              onChange={(e) => setTermsForm((prev) => ({ ...prev, krFee: e.target.value.replace(/\D/g, '').slice(0, 8) }))}
+              placeholder="정해지지 않았으면 비워 두세요"
+              className="w-full sm:w-64 min-h-11 px-3 py-2 text-base border border-border rounded-[var(--radius-sm)] bg-white focus:outline-none focus:border-ink"
+            />
+            <label htmlFor="terms-kr-notice" className="block text-xs text-text-tertiary mt-3 mb-1">고객에게 보이는 보관료 · 출고비 안내</label>
+            <textarea
+              id="terms-kr-notice"
+              rows={2}
+              value={termsForm.krNotice}
+              onChange={(e) => setTermsForm((prev) => ({ ...prev, krNotice: e.target.value.slice(0, 500) }))}
+              placeholder="예: 입고 후 30일 무료, 이후 파렛트당 하루 ○○원. 출고 1건당 기본 ○○원 + 택배비"
+              className="w-full px-3 py-2 text-base border border-border rounded-[var(--radius-sm)] bg-white focus:outline-none focus:border-ink"
+            />
+            <label htmlFor="terms-kr-inbound" className="block text-xs text-text-tertiary mt-3 mb-1">창고 입고 처리 메모 (내부용: 수취인·주소 표기 방법 등)</label>
+            <textarea
+              id="terms-kr-inbound"
+              rows={2}
+              value={termsForm.krInbound}
+              onChange={(e) => setTermsForm((prev) => ({ ...prev, krInbound: e.target.value.slice(0, 1000) }))}
               className="w-full px-3 py-2 text-base border border-border rounded-[var(--radius-sm)] bg-white focus:outline-none focus:border-ink"
             />
             {/* 왼쪽 정렬: 모바일에서 오른쪽 아래 상담 버튼에 가리지 않게 */}

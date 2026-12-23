@@ -12,7 +12,7 @@ async function requireAdmin() {
   return null;
 }
 
-const FIELDS = 'purchase_fee_rate, purchase_rebate_rate, shipping_rebate_rate, rebate_active, b2b_note, updated_at';
+const FIELDS = 'purchase_fee_rate, purchase_rebate_rate, shipping_rebate_rate, rebate_active, b2b_note, kr_release_base_fee, kr_storage_notice, kr_inbound_note, updated_at';
 
 function toTerms(row: Record<string, unknown> | null): PartnerTerms {
   if (!row) return DEFAULT_PARTNER_TERMS;
@@ -22,6 +22,9 @@ function toTerms(row: Record<string, unknown> | null): PartnerTerms {
     shipping_rebate_rate: Number(row.shipping_rebate_rate),
     rebate_active: row.rebate_active === true,
     b2b_note: typeof row.b2b_note === 'string' ? row.b2b_note : null,
+    kr_release_base_fee: typeof row.kr_release_base_fee === 'number' ? row.kr_release_base_fee : null,
+    kr_storage_notice: typeof row.kr_storage_notice === 'string' ? row.kr_storage_notice : null,
+    kr_inbound_note: typeof row.kr_inbound_note === 'string' ? row.kr_inbound_note : null,
     updated_at: typeof row.updated_at === 'string' ? row.updated_at : null,
   };
 }
@@ -52,6 +55,15 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: '비율은 0%에서 50% 사이로 입력해주세요.' }, { status: 400 });
   }
 
+  const note = (value: unknown, max: number): string | null =>
+    typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
+  const rawFee = body.kr_release_base_fee;
+  const feeNumber = Math.round(Number(rawFee));
+  const baseFee = rawFee === null || rawFee === undefined || rawFee === '' ? null : feeNumber;
+  if (baseFee !== null && !(Number.isFinite(baseFee) && baseFee >= 0 && baseFee <= 10_000_000)) {
+    return NextResponse.json({ error: '기본 출고비 금액이 올바르지 않습니다.' }, { status: 400 });
+  }
+
   const { data, error } = await createAdminClient()
     .from('partner_terms')
     .upsert({
@@ -60,7 +72,10 @@ export async function PUT(request: NextRequest) {
       purchase_rebate_rate: purchaseRebate,
       shipping_rebate_rate: shippingRebate,
       rebate_active: body.rebate_active === true,
-      b2b_note: typeof body.b2b_note === 'string' && body.b2b_note.trim() ? body.b2b_note.trim().slice(0, 2000) : null,
+      b2b_note: note(body.b2b_note, 2000),
+      kr_release_base_fee: baseFee,
+      kr_storage_notice: note(body.kr_storage_notice, 500),
+      kr_inbound_note: note(body.kr_inbound_note, 1000),
       updated_at: new Date().toISOString(),
     })
     .select(FIELDS)

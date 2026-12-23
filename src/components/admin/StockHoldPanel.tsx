@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import { formatDate, formatPrice } from '@/lib/utils';
 import { DOMESTIC_CARRIERS, PARTNER_STORAGE_DAYS, SHIPPING_METHODS, type DomesticCarrier } from '@/lib/fulfillment';
 import { RELEASE_STATUS_LABEL, getStockLocation, remainingStock, type StockRelease } from '@/lib/stock-release';
+import { DEFAULT_PARTNER_TERMS, type PartnerTerms } from '@/lib/intl-rates';
 import type { SourcingOrder } from '@/types';
 
 const FIELD = 'w-full min-h-10 px-3 py-2 text-sm border border-border rounded-[var(--radius-sm)] bg-white focus:outline-none focus:border-ink';
@@ -30,6 +31,15 @@ export default function StockHoldPanel({ order, onItemsSaved }: { order: Sourcin
       const res = await fetch(`/api/admin/stock-releases?order_id=${order.id}`);
       if (!res.ok) throw new Error('load failed');
       return res.json();
+    },
+  });
+
+  // 한국 창고 보관 조건 (정산 화면의 파트너 조건): 기본 출고비와 입고 처리 메모
+  const { data: partnerTerms } = useQuery<PartnerTerms>({
+    queryKey: ['admin-partner-terms'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/partner-terms');
+      return res.ok ? res.json() : DEFAULT_PARTNER_TERMS;
     },
   });
 
@@ -162,7 +172,7 @@ export default function StockHoldPanel({ order, onItemsSaved }: { order: Sourcin
       ) : (
         <ul className="space-y-3">
           {releases.map((release) => {
-            const fee = fees[release.id] ?? (release.fee_krw ? String(release.fee_krw) : '');
+            const fee = fees[release.id] ?? (release.fee_krw ? String(release.fee_krw) : domestic && partnerTerms?.kr_release_base_fee ? String(partnerTerms.kr_release_base_fee) : '');
             const tracking = trackings[release.id] ?? (release.tracking_number || '');
             const carrier = carriers[release.id] ?? ((release.domestic_carrier as DomesticCarrier) || 'cj');
             const unpaid = release.status === 'requested' || release.status === 'quoted';
@@ -259,6 +269,12 @@ export default function StockHoldPanel({ order, onItemsSaved }: { order: Sourcin
         </ul>
       )}
 
+      {domestic && partnerTerms?.kr_inbound_note && (
+        <p className="text-xs text-text-secondary mt-3 p-2 rounded-[var(--radius-sm)] bg-white border border-border whitespace-pre-line break-words">
+          <span className="font-semibold text-ink">창고 입고 처리 메모 </span>
+          {partnerTerms.kr_inbound_note}
+        </p>
+      )}
       <ol className="text-xs text-text-tertiary mt-3 leading-relaxed list-decimal pl-5 space-y-0.5">
         {(domestic
           ? [

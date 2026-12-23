@@ -659,6 +659,9 @@ export type Database = {
         Row: {
           b2b_note: string | null
           id: number
+          kr_inbound_note: string | null
+          kr_release_base_fee: number | null
+          kr_storage_notice: string | null
           purchase_fee_rate: number
           purchase_rebate_rate: number
           rebate_active: boolean
@@ -669,6 +672,9 @@ export type Database = {
         Insert: {
           b2b_note?: string | null
           id?: number
+          kr_inbound_note?: string | null
+          kr_release_base_fee?: number | null
+          kr_storage_notice?: string | null
           purchase_fee_rate?: number
           purchase_rebate_rate?: number
           rebate_active?: boolean
@@ -678,6 +684,9 @@ export type Database = {
         Update: {
           b2b_note?: string | null
           id?: number
+          kr_inbound_note?: string | null
+          kr_release_base_fee?: number | null
+          kr_storage_notice?: string | null
           purchase_fee_rate?: number
           purchase_rebate_rate?: number
           rebate_active?: boolean

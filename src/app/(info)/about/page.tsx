@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = { title: '서비스 소개' };
 
 const values = [
-  { icon: Shield, title: '투명성', desc: '모든 비용을 명확하게 공개합니다. 숨겨진 수수료가 없습니다.' },
+  { icon: Shield, title: '투명성', desc: '비용이 생기는 시점과 금액을 결제 전에 화면에서 안내합니다.' },
   { icon: Zap, title: '신속성', desc: '주문 접수부터 배송까지 빠르고 정확하게 처리합니다.' },
   { icon: Globe, title: '접근성', desc: '누구나 쉽게 중국 소싱을 할 수 있도록 도와드립니다.' },
   { icon: Users, title: '신뢰성', desc: '고객과의 소통을 최우선으로 생각합니다.' },

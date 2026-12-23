@@ -74,6 +74,17 @@ export default function CheckoutPage() {
   // 물류센터 보관 후 나눠 받기 (로켓그로스 입고와 함께 쓸 수 없다)
   const [stockHold, setStockHold] = useState(false);
   const [stockLocation, setStockLocation] = useState<StockLocation>('cn');
+  // 한국 창고 보관료·출고비 안내 (관리자가 적어 둔 문구가 있으면 그것을 보여 준다)
+  const [krStorageNotice, setKrStorageNotice] = useState('');
+  useEffect(() => {
+    if (!stockHold || stockLocation !== 'kr' || krStorageNotice) return;
+    fetch('/api/sourcing/storage-info')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.kr_storage_notice) setKrStorageNotice(data.kr_storage_notice);
+      })
+      .catch(() => {});
+  }, [stockHold, stockLocation, krStorageNotice]);
   const [rocketInfo, setRocketInfo] = useState<Record<string, { barcode: string; label: string }>>({});
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -829,7 +840,7 @@ export default function CheckoutPage() {
                     <>
                       <li>국제운송비는 전체 수량으로 한 번 견적·결제하고, 통관을 마친 상품을 한국 창고(경기 군포)에 보관합니다.</li>
                       <li>출고를 신청할 때마다 국내 출고비(택배비·작업비)를 견적으로 안내하고, 결제하시면 국내 택배로 보냅니다.</li>
-                      <li>창고 보관료는 보관 기간과 부피에 따라 달라집니다. 주문 후 담당자가 1:1 상담으로 안내합니다.</li>
+                      <li>{krStorageNotice || '창고 보관료는 보관 기간과 부피에 따라 달라집니다. 주문 후 담당자가 1:1 상담으로 안내합니다.'}</li>
                     </>
                   )}
                   <li>아래에 입력한 배송지는 기본 배송지로 쓰이고, 출고를 신청할 때 다른 주소로 바꿀 수 있습니다.</li>
