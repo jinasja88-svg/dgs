@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   let query = admin
     .from('sourcing_orders')
-    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, cn_tracking_number, rocket_growth, stock_hold, packing_reinforce, insurance_requested, request_note')
+    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, cn_tracking_number, rocket_growth, stock_hold, stock_location, packing_reinforce, insurance_requested, request_note')
     .order('created_at', { ascending: true })
     .limit(MAX_ORDERS);
   query = ids.length ? query.in('id', ids) : query.eq('status', 'paid').is('exported_at', null);
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
           [
             order.packing_reinforce ? '포장 보강 신청' : getImportNotices({ title: item.title }).some((n) => n.id === 'fragile') ? '깨지기 쉬운 상품 (포장 보강 권장)' : '',
             order.insurance_requested ? '보험 가입 신청' : '',
-            order.stock_hold ? '물류센터 보관 (나눠 출고)' : '',
+            order.stock_hold ? (order.stock_location === 'kr' ? '한국 창고(군포) 보관 (국내 나눠 출고)' : '중국 물류센터 보관 (나눠 출고)') : '',
             order.request_note || '',
           ].filter(Boolean).join(' / '),
           customs?.code,

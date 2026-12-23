@@ -52,7 +52,7 @@ function nextAction(order: SourcingOrder): string | null {
   if (order.status !== 'purchasing') return null;
   switch (order.fulfillment_stage) {
     case 'warehouse_in':
-      return order.stock_hold ? '보관 중 · 출고 신청 처리' : '국제운송비 견적 입력';
+      return order.stock_hold && order.stock_location !== 'kr' ? '보관 중 · 출고 신청 처리' : '국제운송비 견적 입력';
     case 'quote_sent':
       return '고객 결제 대기';
     case 'quote_paid':
@@ -262,7 +262,7 @@ export default function AdminSourcingOrdersPage() {
   };
 
   const notExportedCount = orders.filter((o) => o.status === 'paid' && !o.exported_at).length;
-  const quoteNeededCount = orders.filter((o) => o.status === 'purchasing' && o.fulfillment_stage === 'warehouse_in' && !o.stock_hold).length;
+  const quoteNeededCount = orders.filter((o) => o.status === 'purchasing' && o.fulfillment_stage === 'warehouse_in' && !(o.stock_hold && o.stock_location !== 'kr')).length;
   const quoteWaitingCount = orders.filter((o) => isIntlPaymentDue(o)).length;
 
   // 배송대행 파트너의 엑셀대량등록 양식(.xlsx) 또는 내부 확인용 CSV. 선택이 없으면 아직 내보내지 않은 결제 완료 주문 전부.
@@ -526,7 +526,7 @@ export default function AdminSourcingOrdersPage() {
                       <td className="px-3 py-3">
                         <p className="font-medium whitespace-nowrap">
                           {order.order_number}
-                          {order.stock_hold && <span className="ml-1.5 text-xs font-normal text-text-secondary">보관</span>}
+                          {order.stock_hold && <span className="ml-1.5 text-xs font-normal text-text-secondary">{order.stock_location === 'kr' ? '국내 보관' : '보관'}</span>}
                           {order.rocket_growth && <span className="ml-1.5 text-xs font-normal text-text-secondary">로켓</span>}
                         </p>
                         <p className="text-xs text-text-tertiary truncate max-w-[200px]">

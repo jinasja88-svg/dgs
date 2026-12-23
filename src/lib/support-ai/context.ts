@@ -58,7 +58,7 @@ export async function buildCustomerContext(
   const [{ data: orders }, { data: returns }] = await Promise.all([
     admin
       .from('sourcing_orders')
-      .select('id, order_number, status, created_at, updated_at, items, total_krw, shipping_fee, service_fee, tracking_number, fulfillment_stage, shipping_method, intl_shipping_fee, intl_quoted_at, intl_paid_at, inspection_result, inspection_note, customer_notice, domestic_carrier, packing_reinforce, insurance_requested, rocket_growth, stock_hold')
+      .select('id, order_number, status, created_at, updated_at, items, total_krw, shipping_fee, service_fee, tracking_number, fulfillment_stage, shipping_method, intl_shipping_fee, intl_quoted_at, intl_paid_at, inspection_result, inspection_note, customer_notice, domestic_carrier, packing_reinforce, insurance_requested, rocket_growth, stock_hold, stock_location')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(10),
@@ -104,7 +104,7 @@ export async function buildCustomerContext(
               })`
             : ' | 국제운송비 견적 전') +
           (o.rocket_growth ? ' | 쿠팡 로켓그로스 입고 신청' : '') +
-          (o.stock_hold ? ' | 물류센터 보관 후 나눠 받기 주문 (출고 신청·견적은 주문 상세의 "보관 재고 · 출고 신청"에서)' : '') +
+          (o.stock_hold ? ` | ${o.stock_location === 'kr' ? '한국 창고' : '중국 물류센터'} 보관 후 나눠 받기 주문 (출고 신청·견적은 주문 상세의 "보관 재고 · 출고 신청"에서)` : '') +
           (o.packing_reinforce || o.insurance_requested ? ` | 부가 서비스: ${[o.packing_reinforce && '포장 보강', o.insurance_requested && '운송 보험'].filter(Boolean).join(', ')}` : '') +
           (o.customer_notice ? ` | 담당자가 고객에게 남긴 안내(답변 대기): ${o.customer_notice}` : '') +
           (o.inspection_result

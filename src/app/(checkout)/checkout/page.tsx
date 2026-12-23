@@ -17,6 +17,7 @@ import { openPostcodeSearch } from '@/lib/daum-postcode';
 import { payForOrder, getOrderAmount, getOrderName, type PayableOrder } from '@/lib/checkout-payment';
 import Button from '@/components/ui/Button';
 import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE, ORDERS_PAUSED_TITLE } from '@/lib/ordering';
+import { STOCK_LOCATIONS, type StockLocation } from '@/lib/stock-release';
 import { LARGE_CARGO_NOTICE, SHIPPING_METHODS, VOLUME_SURCHARGE_FREE, WAREHOUSE_ADDRESS_NOTICE, isWarehouseAddress, PARTNER_STORAGE_DAYS, type ShippingMethod } from '@/lib/fulfillment';
 import { getImportNotices } from '@/lib/sourcing/import-rules';
 import type { SourcingCartItem, BusinessInfo } from '@/types';
@@ -72,6 +73,7 @@ export default function CheckoutPage() {
   const [rocketGrowth, setRocketGrowth] = useState(false);
   // 물류센터 보관 후 나눠 받기 (로켓그로스 입고와 함께 쓸 수 없다)
   const [stockHold, setStockHold] = useState(false);
+  const [stockLocation, setStockLocation] = useState<StockLocation>('cn');
   const [rocketInfo, setRocketInfo] = useState<Record<string, { barcode: string; label: string }>>({});
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -312,7 +314,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       // 1) 주문 생성 (결제 실패 후 재시도면 기존 pending 주문 재사용 — 단, 입력값을 고쳤으면 새로 만든다)
-      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod, packingReinforce, insuranceRequested, requestNote, rocketGrowth, rocketGrowth ? rocketInfo : null, stockHold]);
+      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod, packingReinforce, insuranceRequested, requestNote, rocketGrowth, rocketGrowth ? rocketInfo : null, stockHold, stockLocation]);
       let order = pendingOrder;
       if (order && order.fingerprint !== fingerprint) {
         // 이전 주문은 결제되지 않은 채 남으므로 취소해 둔다 (실패해도 새 주문 진행에는 영향 없음)
@@ -353,6 +355,7 @@ export default function CheckoutPage() {
             request_note: requestNote,
             rocket_growth: rocketGrowth,
             stock_hold: stockHold && !rocketGrowth,
+            stock_location: stockLocation,
             shipping_address: submittedShippingAddress,
             save_shipping_address:
               !selectedAddress && saveManualAddress,
@@ -764,7 +767,7 @@ export default function CheckoutPage() {
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
             <h2 className="text-sm font-semibold mb-1">물류센터 보관 후 나눠 받기 <span className="font-normal text-muted">(선택)</span></h2>
             <p className="text-xs text-body mb-3 leading-relaxed">
-              한 번에 많이 주문해 두고, 물류센터에 보관하면서 필요한 수량만큼 여러 번에 나눠 받을 수 있습니다.
+              한 번에 많이 주문해 두고, 창고에 보관하면서 필요한 수량만큼 여러 번에 나눠 받을 수 있습니다.
             </p>
             <label
               htmlFor="opt-stock-hold"
@@ -788,12 +791,51 @@ export default function CheckoutPage() {
               </span>
             </label>
             {stockHold && (
-              <ul className="mt-3 text-xs text-body leading-relaxed list-disc pl-5 space-y-1">
-                <li>국제운송비는 출고를 신청할 때마다 그 출고분의 무게·부피로 견적을 내고, 결제하시면 출고됩니다.</li>
-                <li>보관은 입고일부터 {PARTNER_STORAGE_DAYS.stocked}일까지입니다. 그 뒤에도 남은 상품에는 보관료가 청구되거나 폐기될 수 있으니 기한 안에 모두 출고해 주세요.</li>
-                <li>아래에 입력한 배송지는 기본 배송지로 쓰이고, 출고를 신청할 때 다른 주소로 바꿀 수 있습니다.</li>
-                <li>쿠팡 로켓그로스 입고와는 함께 신청할 수 없습니다.</li>
-              </ul>
+              <>
+                <fieldset className="mt-3">
+                  <legend className="text-xs font-medium text-muted mb-2">보관 장소</legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {(['cn', 'kr'] as const).map((value) => (
+                      <label
+                        key={value}
+                        htmlFor={`opt-stock-${value}`}
+                        className={`flex items-start gap-2.5 min-h-11 p-3 border rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
+                          stockLocation === value ? 'border-ink bg-surface-soft' : 'border-hairline hover:border-ink'
+                        }`}
+                      >
+                        <input
+                          id={`opt-stock-${value}`}
+                          type="radio"
+                          name="stock_location"
+                          checked={stockLocation === value}
+                          onChange={() => setStockLocation(value)}
+                          className="w-5 h-5 mt-0.5 flex-shrink-0 accent-[var(--color-primary)]"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-ink">{STOCK_LOCATIONS[value].label}</span>
+                          <span className="block text-xs text-body mt-0.5 leading-relaxed">{STOCK_LOCATIONS[value].summary}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <ul className="mt-3 text-xs text-body leading-relaxed list-disc pl-5 space-y-1">
+                  {stockLocation === 'cn' ? (
+                    <>
+                      <li>국제운송비는 출고를 신청할 때마다 그 출고분의 무게·부피로 견적을 내고, 결제하시면 출고됩니다.</li>
+                      <li>보관은 입고일부터 {PARTNER_STORAGE_DAYS.stocked}일까지입니다. 그 뒤에도 남은 상품에는 보관료가 청구되거나 폐기될 수 있으니 기한 안에 모두 출고해 주세요.</li>
+                    </>
+                  ) : (
+                    <>
+                      <li>국제운송비는 전체 수량으로 한 번 견적·결제하고, 통관을 마친 상품을 한국 창고(경기 군포)에 보관합니다.</li>
+                      <li>출고를 신청할 때마다 국내 출고비(택배비·작업비)를 견적으로 안내하고, 결제하시면 국내 택배로 보냅니다.</li>
+                      <li>창고 보관료는 보관 기간과 부피에 따라 달라집니다. 주문 후 담당자가 1:1 상담으로 안내합니다.</li>
+                    </>
+                  )}
+                  <li>아래에 입력한 배송지는 기본 배송지로 쓰이고, 출고를 신청할 때 다른 주소로 바꿀 수 있습니다.</li>
+                  <li>쿠팡 로켓그로스 입고와는 함께 신청할 수 없습니다.</li>
+                </ul>
+              </>
             )}
           </section>
 

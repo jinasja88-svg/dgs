@@ -958,6 +958,7 @@ export type Database = {
           stage_history: NonNullable<Json>
           status: string
           stock_hold: boolean
+          stock_location: string
           terms_agreed: Json | null
           total_cny: number
           total_krw: number
@@ -1001,6 +1002,7 @@ export type Database = {
           stage_history?: NonNullable<Json>
           status?: string
           stock_hold?: boolean
+          stock_location?: string
           terms_agreed?: Json | null
           total_cny?: number
           total_krw?: number
@@ -1043,6 +1045,7 @@ export type Database = {
           stage_history?: NonNullable<Json>
           status?: string
           stock_hold?: boolean
+          stock_location?: string
           terms_agreed?: Json | null
           total_cny?: number
           total_krw?: number

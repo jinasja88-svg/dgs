@@ -7,6 +7,18 @@
 import { FULFILLMENT_STAGES } from '@/lib/fulfillment';
 import type { SourcingOrderItem, SourcingOrderStatus } from '@/types';
 
+/** 보관 장소: cn = 중국 물류센터 (출고 때마다 국제운송), kr = 통관 뒤 한국 창고 (군포 3PL, 국내 택배로 출고) */
+export type StockLocation = 'cn' | 'kr';
+
+export function getStockLocation(value: unknown): StockLocation {
+  return value === 'kr' ? 'kr' : 'cn';
+}
+
+export const STOCK_LOCATIONS: Record<StockLocation, { label: string; summary: string; feeLabel: string }> = {
+  cn: { label: '중국 물류센터 보관', summary: '필요한 수량만 그때그때 한국으로 보냅니다. 국제운송비는 출고할 때마다 견적·결제합니다.', feeLabel: '국제운송 · 통관비' },
+  kr: { label: '한국 창고 보관', summary: '전부 한 번에 들여와 한국 창고에 보관하고, 국내 택배로 나눠 보냅니다. 출고가 빠릅니다.', feeLabel: '국내 출고비' },
+};
+
 export type StockReleaseStatus = 'requested' | 'quoted' | 'paid' | 'shipped' | 'cancelled';
 
 export interface StockReleaseItem {
@@ -35,7 +47,7 @@ export interface StockRelease {
 
 export const RELEASE_STATUS_LABEL: Record<StockReleaseStatus, string> = {
   requested: '견적 준비 중',
-  quoted: '운송비 결제 대기',
+  quoted: '출고비 결제 대기',
   paid: '출고 준비 중',
   shipped: '출고 완료',
   cancelled: '취소됨',
@@ -58,9 +70,17 @@ export function parseReleasePaymentId(paymentId: string): { orderNumber: string;
   return releaseNo > 0 ? { orderNumber: match[1], releaseNo } : null;
 }
 
-/** 물류센터에 입고된 뒤(재고로 잡힌 뒤)에만 출고를 신청할 수 있다 */
-export function canRequestRelease(order: { status: SourcingOrderStatus; fulfillment_stage?: string | null; stock_hold?: boolean | null }): boolean {
-  if (!order.stock_hold || order.status !== 'purchasing') return false;
+/** 창고에 입고된 뒤(재고로 잡힌 뒤)에만 출고를 신청할 수 있다 */
+export function canRequestRelease(order: {
+  status: SourcingOrderStatus;
+  fulfillment_stage?: string | null;
+  stock_hold?: boolean | null;
+  stock_location?: string | null;
+}): boolean {
+  if (!order.stock_hold) return false;
+  // 한국 창고 보관: 통관을 마치고 창고에 들어온 뒤 (단계 '국내 배송' = 한국 창고 입고·보관)
+  if (getStockLocation(order.stock_location) === 'kr') return order.status === 'shipping' && order.fulfillment_stage === 'kr_delivery';
+  if (order.status !== 'purchasing') return false;
   const stage = FULFILLMENT_STAGES.indexOf(order.fulfillment_stage as (typeof FULFILLMENT_STAGES)[number]);
   return stage >= FULFILLMENT_STAGES.indexOf('warehouse_in');
 }

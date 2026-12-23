@@ -55,6 +55,7 @@ export interface PartnerSheetOrder {
   rocket_growth?: boolean | null;
   /** 물류센터 보관 후 나눠 받기 */
   stock_hold?: boolean | null;
+  stock_location?: string | null;
   order_number: string;
   items: SourcingOrderItem[] | null;
   shipping_address: unknown;
@@ -79,13 +80,14 @@ export function buildPartnerOrderSheets(orders: PartnerSheetOrder[]): XlsxSheet[
     const fullAddress = [address.address, address.detail_address].filter(Boolean).join(', ');
     const services: number[] = [SERVICE.basicInspection];
     if (order.packing_reinforce) services.push(SERVICE.outerAirCap, SERVICE.fragileSticker);
-    if (order.stock_hold) services.push(SERVICE.toStock);
+    // 중국 물류센터 보관만 재고 전환(105). 한국 창고 보관은 정상 출고해 통관 뒤 군포 창고에 넣는다
+    if (order.stock_hold && order.stock_location !== 'kr') services.push(SERVICE.toStock);
 
     for (const item of order.items ?? []) {
       const fragile = getImportNotices({ title: item.title }).some((n) => n.id === 'fragile');
       const customs = guessCustomsItem(item.title || '');
       const centerNote = [
-        order.stock_hold ? '입고 후 재고로 보관 (나눠 출고)' : '',
+        order.stock_hold ? (order.stock_location === 'kr' ? '통관 후 군포 3PL 창고 입고·보관 (국내 나눠 출고)' : '입고 후 재고로 보관 (나눠 출고)') : '',
         order.packing_reinforce ? '포장 보강 요청' : fragile ? '깨지기 쉬운 상품' : '',
         order.request_note || '',
       ].filter(Boolean).join(' / ');
@@ -268,4 +270,46 @@ export function buildReleaseSheet(entries: ReleaseSheetEntry[]): XlsxSheet[] {
     }
   });
   return [{ name: 'Sheet1', rows, widths: [9, 12, 14, 15, 9, 36, 20, 10, 18, 36, 20, 12, 7, 9, 12, 12, 12] }];
+}
+
+/**
+ * 한국 창고(군포 3PL) 보관분의 국내 출고 요청서. 파트너 사이트에 올리는 양식이 없어 카카오톡·이메일로 보낸다
+ * (파트너 답변: 엑셀 파일·카카오톡·이메일 주문서 가능). 출고 신청 1건의 상품마다 한 줄.
+ */
+export const DOMESTIC_RELEASE_HEADERS = [
+  '주문번호', '출고 차수', '화주(상호)', '상품명', '옵션', '수량', '수취인', '휴대폰 번호', '우편번호', '주소', '상세주소', '요청사항',
+] as const;
+
+export interface DomesticReleaseEntry {
+  order_number: string;
+  release_no: number;
+  note?: string | null;
+  shipping_address: unknown;
+  business_info: unknown;
+  lines: { title: string; sku_name?: string; quantity: number }[];
+}
+
+export function buildDomesticReleaseSheet(entries: DomesticReleaseEntry[]): XlsxSheet[] {
+  const rows: XlsxCell[][] = [[...DOMESTIC_RELEASE_HEADERS]];
+  for (const entry of entries) {
+    const address = (entry.shipping_address ?? {}) as Partial<ShippingAddress>;
+    const business = (entry.business_info ?? {}) as Partial<BusinessInfo>;
+    for (const line of entry.lines) {
+      rows.push([
+        entry.order_number,
+        entry.release_no,
+        business.company_name,
+        line.title,
+        line.sku_name,
+        line.quantity,
+        address.name,
+        address.phone,
+        address.postal_code,
+        address.address,
+        address.detail_address,
+        entry.note,
+      ]);
+    }
+  }
+  return [{ name: '출고요청', rows, widths: [22, 8, 16, 40, 20, 7, 12, 15, 9, 36, 20, 30] }];
 }

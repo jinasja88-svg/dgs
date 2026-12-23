@@ -242,6 +242,8 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
   const intlDue = isIntlPaymentDue(order);
   const intlDeadline = intlPaymentDeadline(order);
   const carrierInfo = DOMESTIC_CARRIERS[getDomesticCarrier(order.domestic_carrier)];
+  // 중국 물류센터 보관 주문은 주문 단위 국제운송비 견적이 없고, 출고 신청마다 견적한다
+  const cnStock = !!order.stock_hold && order.stock_location !== 'kr';
   const hasIntlQuote = typeof order.intl_shipping_fee === 'number' && order.intl_shipping_fee > 0;
 
   return (
@@ -468,15 +470,15 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
                 </span>
               </span>
             ) : (
-              <span className="text-text-secondary">{order.stock_hold ? '출고 신청마다 견적' : '입고 후 견적'}</span>
+              <span className="text-text-secondary">{cnStock ? '출고 신청마다 견적' : '입고 후 견적'}</span>
             )}
           </div>
-          {!hasIntlQuote && order.stock_hold && (
+          {!hasIntlQuote && cnStock && (
             <p className="text-xs text-text-secondary leading-relaxed">
               국제운송비와 통관비는 위 금액에 포함되어 있지 않습니다. 보관 주문은 출고를 신청할 때마다 그 출고분의 무게·부피로 견적을 올려 드리고, 결제하시면 출고됩니다.
             </p>
           )}
-          {!hasIntlQuote && !order.stock_hold && (
+          {!hasIntlQuote && !cnStock && (
             <p className="text-xs text-text-secondary leading-relaxed">
               국제운송비와 통관비는 위 금액에 포함되어 있지 않습니다. 상품이 중국 물류센터에 입고되어 무게·부피가 확인되면 이 화면에 견적을 올려 드리고, 결제하시면 출고됩니다. {VOLUME_SURCHARGE_FREE}
             </p>
@@ -493,7 +495,7 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
           {order.stock_hold && (
             <>
               <dt className="text-text-tertiary">받는 방식</dt>
-              <dd>물류센터 보관 후 나눠 받기</dd>
+              <dd>{order.stock_location === 'kr' ? '한국 창고 보관 후 나눠 받기' : '중국 물류센터 보관 후 나눠 받기'}</dd>
             </>
           )}
           {order.rocket_growth && (

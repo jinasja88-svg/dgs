@@ -216,6 +216,8 @@ export interface SourcingOrder {
   rocket_growth?: boolean | null;
   /** 물류센터 보관 후 나눠 받기 (출고 신청은 stock_releases) */
   stock_hold?: boolean | null;
+  /** 보관 장소: cn 중국 물류센터 / kr 한국 창고(군포 3PL) */
+  stock_location?: 'cn' | 'kr' | null;
   /** 파트너(배송대행) 주문서 번호 */
   partner_order_no?: string | null;
   /** 중국 내 택배 트래킹 번호 */

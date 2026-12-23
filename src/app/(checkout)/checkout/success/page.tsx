@@ -87,6 +87,26 @@ function SuccessContent() {
     );
   }
 
+  if (releaseOrderNumber || searchParams.get('kind') === 'release' || source === 'release') {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-20 text-center">
+        <CheckCircle2 className="w-16 h-16 text-success mx-auto mb-6" />
+        <h1 className="text-2xl font-bold text-ink mb-2">출고비 결제 완료</h1>
+        <p className="text-muted mb-2">결제를 확인했습니다. 신청하신 수량을 포장해 출고합니다.</p>
+        {orderNumber && <p className="text-sm text-muted mb-6">주문번호: {orderNumber}</p>}
+        <p className="text-left text-sm text-body bg-surface-soft rounded-[var(--radius-md)] p-4 mb-8 leading-relaxed">
+          출고되면 운송장 번호를 주문 상세의 “보관 재고 · 출고 신청”에서 볼 수 있고, 알림도 보내 드립니다. 남은 수량은 같은 화면에서 다시 신청할 수 있습니다.
+        </p>
+        <Link
+          href={orderNumber ? `/sourcing-orders/${orderNumber}` : '/sourcing-orders'}
+          className="inline-block px-6 py-3 bg-primary text-white rounded-[var(--radius-md)] font-medium hover:opacity-90 transition-opacity"
+        >
+          주문으로 돌아가기
+        </Link>
+      </div>
+    );
+  }
+
   if (isIntl) {
     return (
       <div className="max-w-lg mx-auto px-4 py-20 text-center">

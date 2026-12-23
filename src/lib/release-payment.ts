@@ -41,7 +41,7 @@ export async function confirmReleasePayment(
   }
   if (release.status !== 'quoted' || !(typeof release.fee_krw === 'number' && release.fee_krw > 0) || order.status === 'cancelled') {
     console.error(`[release-payment] paid but release is not awaiting payment: order=${orderNumber} release=${releaseNo}`);
-    return { ok: false, status: 409, error: '운송비를 결제할 수 있는 출고 신청 상태가 아닙니다. 고객센터로 문의해주세요.', flagged: 'not_due' };
+    return { ok: false, status: 409, error: '출고비를 결제할 수 있는 출고 신청 상태가 아닙니다. 고객센터로 문의해주세요.', flagged: 'not_due' };
   }
   if (payment.amount.total !== release.fee_krw || payment.currency !== 'KRW') {
     console.error(
@@ -64,7 +64,7 @@ export async function confirmReleasePayment(
   if (updated) {
     await Promise.allSettled([
       sendPushToUser(order.user_id, {
-        title: '출고 운송비 결제 완료',
+        title: '출고비 결제 완료',
         body: `주문 ${order.order_number}의 ${releaseNo}차 출고를 준비합니다.`,
         url: `/sourcing-orders/${order.id}`,
       }),

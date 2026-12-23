@@ -75,6 +75,7 @@ export async function POST(request: NextRequest) {
     request_note,
     rocket_growth,
     stock_hold,
+    stock_location,
   } = body as {
     items: Array<{ product_id: string; title: string; image: string; sku_id?: string; sku_name?: string; quantity: number; price_cny: number; price_krw: number; rocket_barcode?: string; rocket_label_name?: string }>;
     shipping_address: {
@@ -97,6 +98,7 @@ export async function POST(request: NextRequest) {
     request_note?: string;
     rocket_growth?: boolean;
     stock_hold?: boolean;
+    stock_location?: string;
   };
   const idempotencyKey =
     typeof idempotency_key === 'string' && /^[\w-]{8,64}$/.test(idempotency_key) ? idempotency_key : null;
@@ -262,6 +264,7 @@ export async function POST(request: NextRequest) {
       rocket_growth: isRocket,
       // 물류센터 보관 후 나눠 받기 — 로켓그로스 입고와 함께 쓸 수 없다
       stock_hold: stock_hold === true && !isRocket,
+      stock_location: stock_hold === true && !isRocket && stock_location === 'kr' ? 'kr' : 'cn',
       shipping_address: normalizedShippingAddress,
       business_info: savedBusinessInfo,
       idempotency_key: idempotencyKey,

@@ -50,19 +50,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (current.status === 'cancelled') return NextResponse.json({ error: '취소된 출고 신청입니다.' }, { status: 409 });
       const fee = Math.round(Number(body.fee_krw));
       if (!Number.isFinite(fee) || fee <= 0 || fee > 100_000_000) {
-        return NextResponse.json({ error: '운송비 금액이 올바르지 않습니다.' }, { status: 400 });
+        return NextResponse.json({ error: '출고비 금액이 올바르지 않습니다.' }, { status: 400 });
       }
       if (fee !== current.fee_krw || current.status !== 'quoted') {
         update.fee_krw = fee;
         update.status = 'quoted';
         update.quoted_at = now;
-        push = { title: '출고 운송비 견적이 나왔습니다', body: `주문 ${orderNumber}의 ${current.release_no}차 출고 운송비를 결제하시면 출고됩니다.` };
+        push = { title: '출고비 견적이 나왔습니다', body: `주문 ${orderNumber}의 ${current.release_no}차 출고비를 결제하시면 출고됩니다.` };
       }
     }
     if ('tracking_number' in body) {
       const tracking = typeof body.tracking_number === 'string' ? body.tracking_number.trim().slice(0, 60) : '';
       if (tracking) {
-        if (!current.paid_at) return NextResponse.json({ error: '운송비가 결제된 뒤에 운송장을 넣을 수 있습니다.' }, { status: 409 });
+        if (!current.paid_at) return NextResponse.json({ error: '출고비가 결제된 뒤에 운송장을 넣을 수 있습니다.' }, { status: 409 });
         update.tracking_number = tracking;
         update.status = 'shipped';
         if (isDomesticCarrier(body.domestic_carrier)) update.domestic_carrier = body.domestic_carrier;

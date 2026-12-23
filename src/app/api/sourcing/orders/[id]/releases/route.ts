@@ -53,14 +53,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const { data: order } = await supabase
     .from('sourcing_orders')
-    .select('id, order_number, status, fulfillment_stage, stock_hold, items, shipping_address')
+    .select('id, order_number, status, fulfillment_stage, stock_hold, stock_location, items, shipping_address')
     .eq('id', id)
     .eq('user_id', user.id)
     .maybeSingle();
   if (!order) return NextResponse.json({ error: '주문을 찾을 수 없습니다.' }, { status: 404 });
   if (!order.stock_hold) return NextResponse.json({ error: '보관 주문이 아닙니다.' }, { status: 400 });
   if (!canRequestRelease({ ...order, status: order.status as SourcingOrderStatus })) {
-    return NextResponse.json({ error: '상품이 물류센터에 입고된 뒤에 출고를 신청할 수 있습니다.' }, { status: 409 });
+    return NextResponse.json({ error: '상품이 창고에 입고된 뒤에 출고를 신청할 수 있습니다.' }, { status: 409 });
   }
 
   const admin = createAdminClient();
@@ -146,7 +146,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   await sendPushToAdmins({
     title: '보관 재고 출고 신청',
-    body: `주문 ${order.order_number} · ${releaseNo}차 출고 — 운송비 견적을 올려 주세요.`,
+    body: `주문 ${order.order_number} · ${releaseNo}차 출고 — 출고비 견적을 올려 주세요.`,
     url: `/admin/sourcing-orders?q=${encodeURIComponent(order.order_number)}`,
   }).catch(() => {});
 

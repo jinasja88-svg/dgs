@@ -12,7 +12,9 @@ import { payForOrder, type PayMethod } from '@/lib/checkout-payment';
 import { createClient } from '@/lib/supabase';
 import {
   RELEASE_STATUS_LABEL,
+  STOCK_LOCATIONS,
   canRequestRelease,
+  getStockLocation,
   releasePaymentId,
   remainingStock,
   type StockRelease,
@@ -54,6 +56,9 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
   const [payMethod, setPayMethod] = useState<PayMethod>('CARD');
   const [payingId, setPayingId] = useState<string | null>(null);
 
+  const location = getStockLocation(order.stock_location);
+  const domestic = location === 'kr';
+  const feeLabel = STOCK_LOCATIONS[location].feeLabel;
   const left = remainingStock(order.items, releases);
   const totalLeft = left.reduce((sum, n) => sum + n, 0);
   const open = canRequestRelease(order);
@@ -77,11 +82,11 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
       const res = await fetch(`/api/sourcing/orders/${order.id}/releases`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items, shipping_method: method, note, ...(editAddress ? { shipping_address: address } : {}) }),
+        body: JSON.stringify({ items, shipping_method: domestic ? 'sea' : method, note, ...(editAddress ? { shipping_address: address } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || '출고 신청을 접수하지 못했습니다.');
-      toast.success('출고를 신청했습니다. 운송비 견적이 나오면 알려 드립니다.');
+      toast.success('출고를 신청했습니다. 견적이 나오면 알려 드립니다.');
       setQuantities({});
       setNote('');
       await queryClient.invalidateQueries({ queryKey });
@@ -115,7 +120,7 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
           order_number: order.order_number,
           paymentId: releasePaymentId(order.order_number, release.release_no),
           amount: release.fee_krw,
-          orderName: `보관 상품 ${release.release_no}차 출고 운송비 (${order.order_number})`.slice(0, 100),
+          orderName: `보관 상품 ${release.release_no}차 ${domestic ? '국내 출고비' : '출고 운송비'} (${order.order_number})`.slice(0, 100),
         },
         {
           payMethod,
@@ -128,7 +133,7 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
         }
       );
       if (result.status === 'paid') {
-        router.push(`/checkout/success?orderId=${order.order_number}&confirmed=1&kind=intl`);
+        router.push(`/checkout/success?orderId=${order.order_number}&confirmed=1&kind=release`);
         return;
       }
       toast.error(result.message);
@@ -145,7 +150,9 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
     <div className="bg-white border border-border rounded-[var(--radius-lg)] p-6 mb-6">
       <h2 className="text-sm font-semibold mb-1">보관 재고 · 출고 신청</h2>
       <p className="text-xs text-text-secondary leading-relaxed mb-4">
-        이 주문은 물류센터에 보관해 두고 나눠 받는 주문입니다. 받을 수량만큼 출고를 신청하면 그 출고분의 국제운송비 견적을 올려 드리고, 결제하시면 출고됩니다. 보관은 입고일부터 {PARTNER_STORAGE_DAYS.stocked}일까지입니다.
+        {domestic
+          ? '이 주문은 통관 뒤 한국 창고에 보관해 두고 나눠 받는 주문입니다. 받을 수량만큼 출고를 신청하면 국내 출고비(택배비·작업비) 견적을 올려 드리고, 결제하시면 국내 택배로 보냅니다.'
+          : `이 주문은 중국 물류센터에 보관해 두고 나눠 받는 주문입니다. 받을 수량만큼 출고를 신청하면 그 출고분의 국제운송비 견적을 올려 드리고, 결제하시면 출고됩니다. 보관은 입고일부터 ${PARTNER_STORAGE_DAYS.stocked}일까지입니다.`}
       </p>
 
       <ul className="divide-y divide-border-light border-y border-border-light">
@@ -187,12 +194,15 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
         <p className="text-sm text-text-secondary mt-4" role="status">
           {order.status === 'delivered' || order.status === 'cancelled'
             ? '이 주문은 출고 신청이 끝났습니다.'
-            : '상품이 물류센터에 입고되어 검수가 끝나면 여기에서 출고를 신청할 수 있습니다. 입고되면 알림을 보내 드립니다.'}
+            : domestic
+              ? '상품이 통관을 마치고 한국 창고에 들어오면 여기에서 출고를 신청할 수 있습니다. 입고되면 알림을 보내 드립니다.'
+              : '상품이 물류센터에 입고되어 검수가 끝나면 여기에서 출고를 신청할 수 있습니다. 입고되면 알림을 보내 드립니다.'}
         </p>
       ) : totalLeft === 0 ? (
         <p className="text-sm text-text-secondary mt-4" role="status">보관 중인 수량을 모두 신청했습니다.</p>
       ) : (
         <div className="mt-4 space-y-3">
+          {!domestic && (
           <fieldset>
             <legend className={LABEL}>국제 배송 방식</legend>
             <div className="grid grid-cols-2 gap-2">
@@ -211,6 +221,7 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
               ))}
             </div>
           </fieldset>
+          )}
 
           <div className="text-sm">
             <p className={LABEL}>받는 곳</p>
@@ -277,7 +288,7 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
             {[...releases].reverse().map((release) => {
               const carrier = DOMESTIC_CARRIERS[getDomesticCarrier(release.domestic_carrier)];
               return (
-                <li key={release.id} className={`p-4 border rounded-[var(--radius-md)] text-sm ${release.status === 'quoted' ? 'border-primary/30 bg-primary-5' : 'border-border'}`}>
+                <li key={release.id} className={`p-4 border rounded-[var(--radius-md)] text-sm ${release.status === 'quoted' ? 'border-primary/30 bg-primary-5' : release.status === 'cancelled' ? 'border-border opacity-60' : 'border-border'}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold text-text-primary">{release.release_no}차 출고</p>
                     <span className={`text-xs font-medium ${release.status === 'quoted' ? 'text-primary-active' : release.status === 'cancelled' ? 'text-text-tertiary' : 'text-text-secondary'}`}>
@@ -293,12 +304,12 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
                     ))}
                   </ul>
                   <p className="text-xs text-text-tertiary mt-2 break-words">
-                    {formatDate(release.created_at)} 신청 · {SHIPPING_METHODS[release.shipping_method].label} · {release.shipping_address.name} · {release.shipping_address.address} {release.shipping_address.detail_address}
+                    {formatDate(release.created_at)} 신청 · {domestic ? '국내 택배' : SHIPPING_METHODS[release.shipping_method].label} · {release.shipping_address.name} · {release.shipping_address.address} {release.shipping_address.detail_address}
                   </p>
 
                   {release.status === 'requested' && (
                     <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
-                      <p className="text-xs text-text-secondary">무게·부피를 확인해 운송비 견적을 올려 드립니다.</p>
+                      <p className="text-xs text-text-secondary">무게·부피를 확인해 {domestic ? '국내 출고비' : '운송비'} 견적을 올려 드립니다.</p>
                       <button type="button" onClick={() => cancel(release)} className="min-h-11 px-3 text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary">
                         신청 취소
                       </button>
@@ -308,7 +319,7 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
                   {release.status === 'quoted' && release.fee_krw && (
                     <div className="mt-3">
                       <div className="flex justify-between gap-3">
-                        <span className="text-text-secondary">국제운송 · 통관비</span>
+                        <span className="text-text-secondary">{feeLabel}</span>
                         <span className="font-bold text-primary-active">{formatPrice(release.fee_krw)}</span>
                       </div>
                       <div className="grid grid-cols-2 gap-2 mt-3 mb-3">
@@ -337,7 +348,7 @@ export default function StockReleasePanel({ order }: { order: SourcingOrder }) {
 
                   {(release.status === 'paid' || release.status === 'shipped') && release.fee_krw ? (
                     <p className="text-xs text-text-secondary mt-3">
-                      운송비 {formatPrice(release.fee_krw)} 결제 완료{release.paid_at ? ` · ${formatDate(release.paid_at)}` : ''}
+                      {feeLabel} {formatPrice(release.fee_krw)} 결제 완료{release.paid_at ? ` · ${formatDate(release.paid_at)}` : ''}
                     </p>
                   ) : null}
 
