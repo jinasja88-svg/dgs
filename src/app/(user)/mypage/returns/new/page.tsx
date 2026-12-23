@@ -12,7 +12,7 @@ import type { CSReturnType, CSReturnReason, SourcingOrder } from '@/types';
 
 const BREADCRUMB = [
   { label: '마이페이지', href: '/mypage' },
-  { label: '반품/교환', href: '/mypage/returns' },
+  { label: '반품·교환', href: '/mypage/returns' },
   { label: '신청하기' },
 ];
 
@@ -30,7 +30,9 @@ const REASON_OPTIONS: { value: CSReturnReason; label: string }[] = [
 ];
 
 const SELECT_CLASS =
-  'w-full px-3 py-2.5 border border-border rounded-[var(--radius-md)] text-sm focus:outline-none focus:ring-2 focus:ring-primary/20';
+  'w-full px-3.5 py-3 border border-hairline rounded-[var(--radius-sm)] text-base text-ink bg-canvas placeholder:text-muted-soft focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink';
+
+const LABEL_CLASS = 'block text-sm font-medium text-muted mb-1.5';
 
 export default function NewReturnPage() {
   const router = useRouter();
@@ -45,8 +47,9 @@ export default function NewReturnPage() {
     queryKey: ['delivered-orders'],
     queryFn: async () => {
       const res = await fetch('/api/sourcing/orders');
-      const data: SourcingOrder[] = await res.json();
-      return data.filter((o) => o.status === 'delivered');
+      const data: unknown = res.ok ? await res.json() : [];
+      // 오류 응답({ error })이 와도 화면이 깨지지 않게 배열만 쓴다
+      return (Array.isArray(data) ? (data as SourcingOrder[]) : []).filter((o) => o.status === 'delivered');
     },
   });
 
@@ -63,42 +66,43 @@ export default function NewReturnPage() {
       });
 
       if (res.status === 409) {
-        toast.error('이미 반품/교환 신청이 접수된 주문입니다');
+        toast.error('이미 반품·교환 신청이 접수된 주문입니다');
         return;
       }
 
       if (!res.ok) throw new Error();
 
-      toast.success('반품/교환 신청이 접수되었습니다');
+      toast.success('반품·교환 신청이 접수되었습니다');
       router.push('/mypage/returns');
     } catch {
-      toast.error('신청 중 오류가 발생했습니다. 다시 시도해 주세요.');
+      toast.error('신청을 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumb items={BREADCRUMB} />
 
-      <h1 className="text-2xl font-bold text-text-primary mt-6 mb-8">반품/교환 신청</h1>
+      <h1 className="text-2xl font-bold text-text-primary mt-6 mb-8">반품·교환 신청</h1>
 
       <form onSubmit={handleSubmit}>
-        <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 space-y-5">
+        <div className="bg-white border border-border rounded-[var(--radius-lg)] p-4 sm:p-5 space-y-5">
 
           {/* Order select */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
-              주문 선택 <span className="text-danger">*</span>
+            <label htmlFor="return-order" className={LABEL_CLASS}>
+              주문 선택 <span className="text-danger" aria-hidden="true">*</span>
             </label>
             {deliveredOrders !== undefined && deliveredOrders.length === 0 ? (
-              <div className="flex items-center gap-2 px-4 py-3 bg-info-5 border border-info-20 rounded-[var(--radius-md)] text-sm text-info-60">
+              <div className="flex items-center gap-2 px-4 py-3 bg-info-5 border border-info/20 rounded-[var(--radius-sm)] text-sm text-info-60">
                 <Info className="w-4 h-4 shrink-0" />
-                <span>배송 완료된 주문이 없습니다.</span>
+                <span>배송이 완료된 주문이 없습니다. 반품·교환은 배송 완료 후 신청할 수 있습니다.</span>
               </div>
             ) : (
               <select
+                id="return-order"
                 required
                 value={orderId}
                 onChange={(e) => setOrderId(e.target.value)}
@@ -107,7 +111,7 @@ export default function NewReturnPage() {
                 <option value="">주문을 선택하세요</option>
                 {deliveredOrders?.map((order) => (
                   <option key={order.id} value={order.id}>
-                    {order.order_number} — {getSourcingStatusLabel(order.status)}
+                    {order.order_number} · {getSourcingStatusLabel(order.status)}
                   </option>
                 ))}
               </select>
@@ -116,10 +120,11 @@ export default function NewReturnPage() {
 
           {/* Return type */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
-              신청 유형 <span className="text-danger">*</span>
+            <label htmlFor="return-type" className={LABEL_CLASS}>
+              신청 유형 <span className="text-danger" aria-hidden="true">*</span>
             </label>
             <select
+              id="return-type"
               required
               value={returnType}
               onChange={(e) => setReturnType(e.target.value as CSReturnType)}
@@ -136,10 +141,11 @@ export default function NewReturnPage() {
 
           {/* Reason */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
-              사유 <span className="text-danger">*</span>
+            <label htmlFor="return-reason" className={LABEL_CLASS}>
+              사유 <span className="text-danger" aria-hidden="true">*</span>
             </label>
             <select
+              id="return-reason"
               required
               value={reason}
               onChange={(e) => setReason(e.target.value as CSReturnReason)}
@@ -156,24 +162,26 @@ export default function NewReturnPage() {
 
           {/* Detail */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
-              상세 내용 <span className="text-danger">*</span>
+            <label htmlFor="return-detail" className={LABEL_CLASS}>
+              상세 내용 <span className="text-danger" aria-hidden="true">*</span>
             </label>
             <textarea
+              id="return-detail"
               required
               rows={5}
+              maxLength={1000}
               value={detail}
               onChange={(e) => setDetail(e.target.value)}
-              placeholder="상세 내용을 입력해 주세요"
+              placeholder="상품 상태와 요청 사항을 자세히 적어 주세요"
               className={`${SELECT_CLASS} resize-none`}
             />
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 mt-6">
+        <div className="flex justify-end gap-3 mt-6 [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:min-h-11">
           <Button
             type="button"
-            variant="tertiary"
+            variant="secondary"
             size="md"
             onClick={() => router.push('/mypage/returns')}
             disabled={isSubmitting}
@@ -187,7 +195,7 @@ export default function NewReturnPage() {
             isLoading={isSubmitting}
             disabled={isSubmitting || !deliveredOrders?.length}
           >
-            신청 접수
+            신청하기
           </Button>
         </div>
       </form>

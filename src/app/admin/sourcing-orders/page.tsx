@@ -1,40 +1,87 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Download, ExternalLink } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import { formatPrice, formatDate, getSourcingStatusLabel } from '@/lib/utils';
+import {
+  PROGRESS_OPTIONS,
+  SHIPPING_METHODS,
+  getProgressLabel,
+  isIntlPaymentDue,
+  isShippingMethod,
+  progressValue,
+  type ShippingMethod,
+} from '@/lib/fulfillment';
+import { getImportNotices } from '@/lib/sourcing/import-rules';
 import type { SourcingOrder, SourcingOrderStatus } from '@/types';
 
 const STATUS_OPTIONS: SourcingOrderStatus[] = ['pending', 'paid', 'purchasing', 'shipping', 'delivered', 'cancelled'];
 
+const FIELD_CLASS =
+  'w-full px-3 py-2.5 border border-border rounded-[var(--radius-md)] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20';
+
+/** 관리자가 다음에 할 일 한 줄 */
+function nextAction(order: SourcingOrder): string | null {
+  if (order.status === 'paid') return order.exported_at ? '1688 주문 후 단계 변경' : '주문서 내보내기';
+  if (order.status !== 'purchasing') return null;
+  switch (order.fulfillment_stage) {
+    case 'warehouse_in':
+      return '국제운송비 견적 입력';
+    case 'quote_sent':
+      return '고객 결제 대기';
+    case 'quote_paid':
+      return '출고 요청';
+    default:
+      return null;
+  }
+}
+
 export default function AdminSourcingOrdersPage() {
   const [orders, setOrders] = useState<SourcingOrder[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filterStatus, setFilterStatus] = useState<SourcingOrderStatus | ''>('');
   const [searchOrderNumber, setSearchOrderNumber] = useState('');
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [isExporting, setIsExporting] = useState(false);
+
   const [selectedOrder, setSelectedOrder] = useState<SourcingOrder | null>(null);
-  const [newStatus, setNewStatus] = useState<SourcingOrderStatus>('pending');
+  const [progress, setProgress] = useState('pending');
   const [trackingNumber, setTrackingNumber] = useState('');
+  const [cnTracking, setCnTracking] = useState('');
+  const [partnerOrderNo, setPartnerOrderNo] = useState('');
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('sea');
+  const [weightKg, setWeightKg] = useState('');
+  const [intlFee, setIntlFee] = useState('');
+  const [inspectionResult, setInspectionResult] = useState<'' | 'ok' | 'issue'>('');
+  const [inspectionNote, setInspectionNote] = useState('');
   const [adminNote, setAdminNote] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
-  const supabase = createClient();
 
-  const loadOrders = async () => {
-    let query = supabase
+  const loadOrders = useCallback(async () => {
+    setLoadError(false);
+    let query = createClient()
       .from('sourcing_orders')
       .select('*')
       .order('created_at', { ascending: false });
     if (filterStatus) query = query.eq('status', filterStatus);
-    const { data } = await query;
-    if (data) setOrders(data as SourcingOrder[]);
-  };
+    const { data, error } = await query;
+    if (error) setLoadError(true);
+    else setOrders((data ?? []) as unknown as SourcingOrder[]);
+    setIsLoading(false);
+  }, [filterStatus]);
 
-  useEffect(() => { loadOrders(); }, [filterStatus]);
-  // 이용 현황(/admin/activity/orders)에서 주문번호를 눌러 들어오면 그 주문만 보이게
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  // 이용 현황(/admin/activity/orders)이나 푸시 알림에서 주문번호로 들어오면 그 주문만 보이게
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('q');
     if (q) setSearchOrderNumber(q);
@@ -42,8 +89,15 @@ export default function AdminSourcingOrdersPage() {
 
   const openEditModal = (order: SourcingOrder) => {
     setSelectedOrder(order);
-    setNewStatus(order.status);
+    setProgress(progressValue(order));
     setTrackingNumber(order.tracking_number || '');
+    setCnTracking(order.cn_tracking_number || '');
+    setPartnerOrderNo(order.partner_order_no || '');
+    setShippingMethod(isShippingMethod(order.shipping_method) ? order.shipping_method : 'sea');
+    setWeightKg(order.weight_kg != null ? String(order.weight_kg) : '');
+    setIntlFee(order.intl_shipping_fee != null ? String(order.intl_shipping_fee) : '');
+    setInspectionResult(order.inspection_result || '');
+    setInspectionNote(order.inspection_note || '');
     setAdminNote(order.admin_note || '');
   };
 
@@ -51,41 +105,128 @@ export default function AdminSourcingOrdersPage() {
     if (!selectedOrder) return;
     setIsUpdating(true);
 
-    // 상태 변경 시 고객 앱 푸시 발송까지 서버에서 처리
+    // 단계 변경 시 고객 앱 푸시 발송까지 서버에서 처리
     const res = await fetch(`/api/admin/sourcing-orders/${selectedOrder.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        status: newStatus,
+        progress,
         tracking_number: trackingNumber,
+        cn_tracking_number: cnTracking,
+        partner_order_no: partnerOrderNo,
+        shipping_method: shippingMethod,
+        weight_kg: weightKg,
+        intl_shipping_fee: intlFee.trim() === '' ? null : Number(intlFee.replace(/[^\d.]/g, '')),
+        inspection_result: inspectionResult || null,
+        inspection_note: inspectionNote,
         admin_note: adminNote,
       }),
     }).catch(() => null);
-    const error = !res || !res.ok;
 
-    if (error) {
-      toast.error('업데이트 실패');
+    if (!res || !res.ok) {
+      const data = res ? await res.json().catch(() => ({})) : {};
+      toast.error(data.error || '저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
     } else {
-      toast.success('주문이 업데이트되었습니다.');
+      const data = await res.json().catch(() => ({}));
+      toast.success(data.pushSent ? '저장했습니다. 고객에게 알림을 보냈습니다.' : '저장했습니다.');
       setSelectedOrder(null);
       loadOrders();
     }
     setIsUpdating(false);
   };
 
-  const filteredOrders = orders.filter((o) =>
-    !searchOrderNumber || o.order_number.toLowerCase().includes(searchOrderNumber.toLowerCase())
+  const filteredOrders = useMemo(
+    () =>
+      orders.filter(
+        (o) => !searchOrderNumber || o.order_number.toLowerCase().includes(searchOrderNumber.trim().toLowerCase())
+      ),
+    [orders, searchOrderNumber]
   );
+
+  const notExportedCount = orders.filter((o) => o.status === 'paid' && !o.exported_at).length;
+  const quoteNeededCount = orders.filter((o) => o.status === 'purchasing' && o.fulfillment_stage === 'warehouse_in').length;
+  const quoteWaitingCount = orders.filter((o) => isIntlPaymentDue(o)).length;
+
+  // 배송대행 파트너에게 보낼 주문서(엑셀에서 열리는 CSV). 선택이 없으면 아직 내보내지 않은 결제 완료 주문 전부.
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const res = await fetch('/api/admin/sourcing-orders/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(checked.size ? { ids: [...checked] } : {}),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || '주문서를 만들지 못했습니다.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'ddalkkak-orders.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`주문 ${res.headers.get('X-Exported-Orders') || ''}건의 주문서를 내려받았습니다.`);
+      setChecked(new Set());
+      loadOrders();
+    } catch {
+      toast.error('주문서를 만들지 못했습니다. 네트워크를 확인해주세요.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const toggleChecked = (id: string) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const selectedNotices = selectedOrder
+    ? selectedOrder.items.flatMap((item) => getImportNotices({ title: item.title }).map((n) => ({ ...n, item: item.title })))
+    : [];
+  const intlLocked = !!selectedOrder?.intl_paid_at;
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-text-primary mb-6">소싱 주문 관리</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-2">
+        <h1 className="text-2xl font-bold text-text-primary">소싱 주문 관리</h1>
+        <Button onClick={handleExport} isLoading={isExporting} disabled={!checked.size && !notExportedCount} variant="secondary">
+          <Download className="w-4 h-4 mr-1.5" aria-hidden="true" />
+          {checked.size ? `선택한 ${checked.size}건 주문서 내보내기` : `새 주문서 내보내기 (${notExportedCount}건)`}
+        </Button>
+      </div>
+      <p className="text-sm text-text-tertiary mb-5 leading-relaxed">
+        결제 완료 주문을 주문서(엑셀)로 내려받아 배송대행사에 전달하고, 진행 상황에 맞춰 단계를 바꿔 주세요. 단계를 바꾸면 고객 앱으로 알림이 갑니다.
+      </p>
+
+      {/* 할 일 요약 */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+        {[
+          { label: '주문서 미전달', value: notExportedCount, hint: '결제 완료 · 아직 내보내지 않음' },
+          { label: '견적 입력 필요', value: quoteNeededCount, hint: '물류센터 입고 · 국제운송비 미입력' },
+          { label: '국제운송비 결제 대기', value: quoteWaitingCount, hint: '고객이 결제하면 알림이 옵니다' },
+        ].map((card) => (
+          <div key={card.label} className="bg-white rounded-[var(--radius-lg)] shadow-card px-4 py-3">
+            <p className="text-xs text-text-tertiary">{card.label}</p>
+            <p className="text-xl font-bold text-text-primary mt-0.5">{card.value.toLocaleString('ko-KR')}건</p>
+            <p className="text-xs text-text-tertiary mt-0.5">{card.hint}</p>
+          </div>
+        ))}
+      </div>
 
       {/* 필터 영역 */}
       <div className="flex flex-wrap gap-3 mb-4">
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value as SourcingOrderStatus | '')}
+          aria-label="상태로 걸러 보기"
           className="px-3 py-2 border border-border rounded-[var(--radius-md)] text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 bg-white"
         >
           <option value="">전체 상태</option>
@@ -94,46 +235,98 @@ export default function AdminSourcingOrdersPage() {
           ))}
         </select>
         <input
-          type="text"
+          type="search"
           value={searchOrderNumber}
           onChange={(e) => setSearchOrderNumber(e.target.value)}
           placeholder="주문번호 검색"
+          aria-label="주문번호 검색"
           className="px-3 py-2 border border-border rounded-[var(--radius-md)] text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 bg-white"
         />
-        <span className="text-sm text-text-tertiary self-center">{filteredOrders.length}건</span>
+        <span className="text-sm text-text-tertiary self-center">{filteredOrders.length.toLocaleString('ko-KR')}건</span>
       </div>
 
-      {!filteredOrders.length ? (
-        <p className="text-text-tertiary text-center py-12">주문이 없습니다.</p>
+      {isLoading ? (
+        <p className="text-text-tertiary text-center py-12">불러오는 중…</p>
+      ) : loadError ? (
+        <div className="text-center py-12" role="alert">
+          <p className="text-text-secondary mb-3">주문을 불러오지 못했습니다.</p>
+          <Button variant="secondary" onClick={loadOrders}>다시 시도</Button>
+        </div>
+      ) : !filteredOrders.length ? (
+        <p className="text-text-tertiary text-center py-12">
+          {searchOrderNumber || filterStatus ? '조건에 맞는 주문이 없습니다.' : '주문이 없습니다.'}
+        </p>
       ) : (
         <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-surface">
+            <table className="w-full text-sm min-w-[860px]">
+              <thead className="bg-surface-soft">
                 <tr>
+                  <th className="px-3 py-3 w-10"><span className="sr-only">선택</span></th>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문번호</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">상태</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">금액</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">날짜</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">운송장</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">진행 단계</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">상품 결제</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">국제운송비</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문일</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">국내 운송장</th>
                   <th className="px-4 py-3 text-right font-medium text-text-tertiary">관리</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
-                {filteredOrders.map((order) => (
-                  <tr key={order.id} className="hover:bg-surface/50">
-                    <td className="px-4 py-3 font-medium">{order.order_number}</td>
-                    <td className="px-4 py-3"><Badge status={order.status} /></td>
-                    <td className="px-4 py-3">{formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}</td>
-                    <td className="px-4 py-3 text-text-tertiary">{formatDate(order.created_at)}</td>
-                    <td className="px-4 py-3 text-text-tertiary">{order.tracking_number || '-'}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="tertiary" onClick={() => openEditModal(order)}>
-                        수정
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                {filteredOrders.map((order) => {
+                  const exportable = order.status !== 'pending' && order.status !== 'cancelled';
+                  const todo = nextAction(order);
+                  return (
+                    <tr key={order.id} className="hover:bg-surface/50">
+                      <td className="px-3 py-3">
+                        <input
+                          type="checkbox"
+                          checked={checked.has(order.id)}
+                          disabled={!exportable}
+                          onChange={() => toggleChecked(order.id)}
+                          aria-label={`${order.order_number} 주문서에 포함`}
+                          className="w-4 h-4 accent-[var(--color-primary)] disabled:opacity-30"
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium">{order.order_number}</p>
+                        <p className="text-xs text-text-tertiary truncate max-w-[220px]">
+                          {order.items[0]?.title}
+                          {order.items.length > 1 ? ` 외 ${order.items.length - 1}건` : ''}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge status={order.status} />
+                          {(order.status === 'purchasing' || order.status === 'shipping') && (
+                            <span className="text-xs text-text-secondary">{getProgressLabel(order, getSourcingStatusLabel)}</span>
+                          )}
+                        </div>
+                        {todo && <p className="text-xs font-medium text-primary-active mt-1">{todo}</p>}
+                      </td>
+                      <td className="px-4 py-3">{formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}</td>
+                      <td className="px-4 py-3">
+                        {typeof order.intl_shipping_fee === 'number' && order.intl_shipping_fee > 0 ? (
+                          <>
+                            {formatPrice(order.intl_shipping_fee)}
+                            <span className={`block text-xs ${order.intl_paid_at ? 'text-success-60' : 'text-primary-active'}`}>
+                              {order.intl_paid_at ? '결제 완료' : '결제 대기'}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-text-tertiary">-</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-text-tertiary whitespace-nowrap">{formatDate(order.created_at)}</td>
+                      <td className="px-4 py-3 text-text-tertiary">{order.tracking_number || '-'}</td>
+                      <td className="px-4 py-3 text-right">
+                        <Button size="sm" variant="tertiary" onClick={() => openEditModal(order)}>
+                          관리
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -143,41 +336,192 @@ export default function AdminSourcingOrdersPage() {
       <Modal
         isOpen={!!selectedOrder}
         onClose={() => setSelectedOrder(null)}
-        title="주문 수정"
+        title={selectedOrder ? `주문 ${selectedOrder.order_number}` : '주문 관리'}
+        size="lg"
       >
-        <div className="space-y-4">
-          <div>
-            <label className="text-sm font-medium text-text-primary mb-1.5 block">상태 변경</label>
-            <select
-              value={newStatus}
-              onChange={(e) => setNewStatus(e.target.value as SourcingOrderStatus)}
-              className="w-full px-3 py-2.5 border border-border rounded-[var(--radius-md)] text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              {STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </div>
-          <Input
-            label="운송장 번호"
-            value={trackingNumber}
-            onChange={(e) => setTrackingNumber(e.target.value)}
-            placeholder="운송장 번호 입력"
-          />
-          <div>
-            <label className="text-sm font-medium text-text-primary mb-1.5 block">관리자 메모</label>
-            <textarea
-              value={adminNote}
-              onChange={(e) => setAdminNote(e.target.value)}
-              rows={3}
-              className="w-full px-3 py-2.5 border border-border rounded-[var(--radius-md)] text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
+        {selectedOrder && (
+          <div className="space-y-5">
+            {/* 주문 내용 */}
+            <section>
+              <h3 className="text-sm font-semibold text-text-primary mb-2">주문 상품</h3>
+              <ul className="space-y-2">
+                {selectedOrder.items.map((item, i) => (
+                  <li key={i} className="text-sm flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <a
+                        href={`https://detail.1688.com/offer/${item.product_id}.html`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-start gap-1 font-medium text-text-primary hover:text-primary hover:underline"
+                      >
+                        <span className="line-clamp-2">{item.title}</span>
+                        <ExternalLink className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" aria-label="1688에서 열기" />
+                      </a>
+                      <p className="text-xs text-text-tertiary">
+                        {item.sku_name ? `${item.sku_name} · ` : ''}
+                        {item.quantity.toLocaleString('ko-KR')}개 · ¥{item.price_cny}
+                        {item.seller_name ? ` · ${item.seller_name}` : ''}
+                      </p>
+                    </div>
+                    <span className="flex-shrink-0 whitespace-nowrap">{formatPrice(item.price_krw * item.quantity)}</span>
+                  </li>
+                ))}
+              </ul>
+              {selectedNotices.length > 0 && (
+                <ul className="mt-3 p-3 rounded-[var(--radius-md)] bg-warning-5 space-y-1">
+                  {selectedNotices.map((n, i) => (
+                    <li key={i} className="text-xs text-text-secondary leading-relaxed">
+                      <span className="font-semibold text-ink">{n.level === 'blocked' ? '배송 불가 가능' : '확인 필요'}</span>
+                      {' · '}
+                      {n.title}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary mb-1">배송지</h3>
+                {selectedOrder.shipping_address ? (
+                  <p className="text-text-secondary leading-relaxed">
+                    {selectedOrder.shipping_address.name} · {selectedOrder.shipping_address.phone}
+                    <br />
+                    {selectedOrder.shipping_address.postal_code ? `(${selectedOrder.shipping_address.postal_code}) ` : ''}
+                    {selectedOrder.shipping_address.address} {selectedOrder.shipping_address.detail_address}
+                  </p>
+                ) : (
+                  <p className="text-text-tertiary">배송지 정보가 없습니다.</p>
+                )}
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary mb-1">사업자</h3>
+                {selectedOrder.business_info ? (
+                  <p className="text-text-secondary leading-relaxed">
+                    {selectedOrder.business_info.company_name} ({selectedOrder.business_info.representative})
+                    <br />
+                    {selectedOrder.business_info.registration_number}
+                  </p>
+                ) : (
+                  <p className="text-text-tertiary">사업자 정보가 없습니다.</p>
+                )}
+              </div>
+            </section>
+
+            <hr className="border-border-light" />
+
+            {/* 진행 */}
+            <div>
+              <label htmlFor="order-progress" className="text-sm font-medium text-text-primary mb-1.5 block">진행 단계</label>
+              <select id="order-progress" value={progress} onChange={(e) => setProgress(e.target.value)} className={FIELD_CLASS}>
+                {PROGRESS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <p className="text-xs text-text-tertiary mt-1.5 leading-relaxed">
+                순서: 1688 주문 → 판매자 발송 → 물류센터 입고·검수 → 국제운송비 견적 → 고객 결제 → 포장·출고 → 국제 운송 → 통관 → 국내 배송.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="배송대행 주문서 번호"
+                value={partnerOrderNo}
+                onChange={(e) => setPartnerOrderNo(e.target.value)}
+                placeholder="배송대행사 주문서 번호"
+              />
+              <Input
+                label="중국 내 트래킹 번호"
+                value={cnTracking}
+                onChange={(e) => setCnTracking(e.target.value)}
+                placeholder="판매자가 보낸 택배 번호"
+              />
+              <div>
+                <label htmlFor="order-method" className="text-sm font-medium text-text-primary mb-1.5 block">국제 배송 방식</label>
+                <select
+                  id="order-method"
+                  value={shippingMethod}
+                  onChange={(e) => setShippingMethod(e.target.value as ShippingMethod)}
+                  className={FIELD_CLASS}
+                >
+                  {(Object.keys(SHIPPING_METHODS) as ShippingMethod[]).map((m) => (
+                    <option key={m} value={m}>{SHIPPING_METHODS[m].label} ({SHIPPING_METHODS[m].leadTime})</option>
+                  ))}
+                </select>
+              </div>
+              <Input
+                label="측정 무게 (kg)"
+                value={weightKg}
+                onChange={(e) => setWeightKg(e.target.value)}
+                inputMode="decimal"
+                placeholder="예: 3.5"
+              />
+            </div>
+
+            {/* 검수 */}
+            <div className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-4">
+              <div>
+                <label htmlFor="order-inspection" className="text-sm font-medium text-text-primary mb-1.5 block">검수 결과</label>
+                <select
+                  id="order-inspection"
+                  value={inspectionResult}
+                  onChange={(e) => setInspectionResult(e.target.value as '' | 'ok' | 'issue')}
+                  className={FIELD_CLASS}
+                >
+                  <option value="">검수 전</option>
+                  <option value="ok">이상 없음</option>
+                  <option value="issue">문제 있음</option>
+                </select>
+              </div>
+              <Input
+                label="검수 메모 (고객에게 보임)"
+                value={inspectionNote}
+                onChange={(e) => setInspectionNote(e.target.value)}
+                placeholder="예: 수량 일치, 외부 상자 일부 찌그러짐"
+              />
+            </div>
+
+            {/* 국제운송비 견적 */}
+            <div>
+              <Input
+                label="국제운송 · 통관비 견적 (원)"
+                value={intlFee}
+                onChange={(e) => setIntlFee(e.target.value)}
+                inputMode="numeric"
+                placeholder="예: 28000"
+                disabled={intlLocked}
+                helperText={
+                  intlLocked
+                    ? `고객이 ${formatDate(selectedOrder.intl_paid_at!)}에 결제했습니다. 금액은 바꿀 수 없습니다.`
+                    : '금액을 넣고 진행 단계를 "국제운송비 결제 대기"로 저장하면 고객에게 결제 안내가 갑니다.'
+                }
+              />
+            </div>
+
+            <Input
+              label="국내 운송장 번호"
+              value={trackingNumber}
+              onChange={(e) => setTrackingNumber(e.target.value)}
+              placeholder="배송대행 주문서에 표시된 한국 운송장 번호"
             />
+
+            <div>
+              <label htmlFor="order-note" className="text-sm font-medium text-text-primary mb-1.5 block">관리자 메모 (내부용)</label>
+              <textarea
+                id="order-note"
+                value={adminNote}
+                onChange={(e) => setAdminNote(e.target.value)}
+                rows={3}
+                className={`${FIELD_CLASS} resize-none`}
+              />
+            </div>
+
+            <div className="flex gap-3 justify-end">
+              <Button variant="tertiary" onClick={() => setSelectedOrder(null)}>닫기</Button>
+              <Button onClick={handleUpdate} isLoading={isUpdating}>저장</Button>
+            </div>
           </div>
-          <div className="flex gap-3 justify-end">
-            <Button variant="tertiary" onClick={() => setSelectedOrder(null)}>취소</Button>
-            <Button onClick={handleUpdate} isLoading={isUpdating}>저장</Button>
-          </div>
-        </div>
+        )}
       </Modal>
     </div>
   );

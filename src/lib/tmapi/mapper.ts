@@ -127,7 +127,7 @@ export function mapSearchItemToSourcingProduct(
     price_cny_max: parsePriceMax(priceRaw),
     origin_price_cny: parsePriceRange(item.price_info?.origin_price),
     price_krw: toDdalkkakKrw(priceCny, exchangeRate),
-    import_unit_label: '* 수입시 예상 단가',
+    import_unit_label: '수입 시 예상 단가',
     images: item.img ? [item.img] : [],
     skus: [],
     seller: {
@@ -238,7 +238,7 @@ export function mapItemDetailToSourcingProduct(
     price_cny_max: priceMax && priceMax !== priceCny ? priceMax : undefined,
     origin_price_cny: parsePriceRange(detail.price_info?.origin_price_min),
     price_krw: toDdalkkakKrw(priceCny, exchangeRate),
-    import_unit_label: '* 수입시 예상 단가',
+    import_unit_label: '수입 시 예상 단가',
     images: detail.main_imgs || [],
     skus,
     seller,
@@ -274,7 +274,7 @@ export function mapImageSearchItemToSourcingProduct(
     price_cny: priceCny,
     origin_price_cny: parsePriceRange(item.price_info?.origin_price),
     price_krw: toDdalkkakKrw(priceCny, exchangeRate),
-    import_unit_label: '* 수입시 예상 단가',
+    import_unit_label: '수입 시 예상 단가',
     images: item.img ? [item.img] : [],
     skus: [],
     seller: {

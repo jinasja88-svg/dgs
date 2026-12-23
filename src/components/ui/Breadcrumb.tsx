@@ -12,16 +12,16 @@ interface BreadcrumbProps {
 
 export default function Breadcrumb({ items }: BreadcrumbProps) {
   return (
-    <nav className="flex items-center gap-1.5 text-sm text-text-tertiary">
+    <nav aria-label="현재 위치" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-text-tertiary">
       {items.map((item, index) => (
-        <span key={index} className="flex items-center gap-1.5">
-          {index > 0 && <ChevronRight className="w-3.5 h-3.5" />}
+        <span key={index} className="flex items-center gap-1.5 min-w-0">
+          {index > 0 && <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />}
           {item.href ? (
             <Link href={item.href} className="hover:text-primary transition-colors">
               {item.label}
             </Link>
           ) : (
-            <span className="text-text-primary font-medium">{item.label}</span>
+            <span aria-current="page" className="text-text-primary font-medium truncate max-w-[60vw] sm:max-w-xs">{item.label}</span>
           )}
         </span>
       ))}

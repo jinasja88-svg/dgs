@@ -17,8 +17,13 @@ const SHIPPING_FEE = DOMESTIC_SHIPPING_FEE;
 export default function CartPage() {
   const router = useRouter();
   const [items, setItems] = useState<SourcingCartItem[]>([]);
+  // 장바구니는 기기에 저장돼 있어 마운트 후에야 읽는다 — 읽기 전에 '비어 있습니다'가 잠깐 뜨지 않게 한다
+  const [loaded, setLoaded] = useState(false);
 
-  const reload = useCallback(() => setItems(getCart()), []);
+  const reload = useCallback(() => {
+    setItems(getCart());
+    setLoaded(true);
+  }, []);
 
   useEffect(() => {
     reload();
@@ -88,14 +93,21 @@ export default function CartPage() {
     router.push('/checkout');
   };
 
+  if (!loaded) {
+    return <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 min-h-[50vh]" aria-busy="true" />;
+  }
+
   if (items.length === 0) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-20 text-center">
-        <ShoppingCart className="w-16 h-16 text-muted-soft mx-auto mb-4" />
-        <h2 className="text-lg font-semibold text-ink mb-2">장바구니가 비어있습니다</h2>
-        <p className="text-sm text-muted mb-6">마음에 드는 상품을 담아보세요</p>
-        <Link href="/shop">
-          <Button>쇼핑 계속하기</Button>
+      <div className="max-w-3xl mx-auto px-4 py-16 sm:py-20 text-center">
+        <ShoppingCart className="w-14 h-14 text-muted-soft mx-auto mb-4" aria-hidden="true" />
+        <h1 className="text-lg font-semibold text-ink mb-2">장바구니가 비어 있습니다</h1>
+        <p className="text-sm text-muted mb-6">마음에 드는 상품을 담아 보세요</p>
+        <Link
+          href="/shop"
+          className="inline-flex items-center justify-center min-h-11 px-5 py-2.5 text-[15px] font-medium leading-[1.25] bg-primary text-on-primary hover:bg-primary-active rounded-[var(--radius-sm)] transition-colors"
+        >
+          상품 둘러보기
         </Link>
       </div>
     );
@@ -109,13 +121,13 @@ export default function CartPage() {
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <h1 className="text-xl font-bold text-ink">
-            장바구니 <span className="text-primary">{items.length}</span>
+            장바구니 <span className="text-primary-active" aria-label={`${items.length}개`}>{items.length}</span>
           </h1>
         </div>
         <button
           type="button"
           onClick={handleClear}
-          className="text-sm text-muted hover:text-error transition-colors py-3 pl-3"
+          className="min-h-11 pl-3 text-sm text-muted hover:text-error transition-colors"
         >
           전체 삭제
         </button>
@@ -127,15 +139,19 @@ export default function CartPage() {
           {items.map((item) => {
             const key = item.product_id + (item.sku_id || '');
             return (
-              <div key={key} className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-4 flex gap-4">
-                <div className="w-16 h-16 bg-surface-soft rounded-[var(--radius-sm)] flex-shrink-0 overflow-hidden">
+              <div key={key} className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-3 sm:p-4 flex gap-3 sm:gap-4">
+                <Link
+                  href={`/shop/${item.product_id}`}
+                  aria-label={`${item.title} 상품 보기`}
+                  className="block w-16 h-16 bg-surface-soft rounded-[var(--radius-sm)] flex-shrink-0 overflow-hidden"
+                >
                   {item.image ? (
                     // next/image 최적화는 쿼리스트링 있는 로컬 경로(이미지 프록시)를 400으로 거부하므로
                     // ProductCard와 동일하게 일반 img + 프록시 사용
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={`/api/image-proxy?url=${encodeURIComponent(item.image)}`}
-                      alt={item.title}
+                      alt=""
                       width={64}
                       height={64}
                       referrerPolicy="no-referrer"
@@ -145,17 +161,19 @@ export default function CartPage() {
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-2xl">📦</div>
                   )}
-                </div>
+                </Link>
 
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-ink line-clamp-2 mb-1">{item.title}</p>
+                  <Link href={`/shop/${item.product_id}`} className="block text-sm font-medium text-ink line-clamp-2 mb-1 hover:underline underline-offset-2">
+                    {item.title}
+                  </Link>
                   {item.sku_name && (
-                    <p className="text-xs text-muted">{item.sku_name}</p>
+                    <p className="text-xs text-muted break-words">옵션: {item.sku_name}</p>
                   )}
                   {item.min_order && item.min_order > 1 && (
-                    <p className="text-xs text-warning mb-2">최소 주문 {item.min_order}개</p>
+                    <p className="text-xs text-warning-60 mt-0.5">최소 주문 수량 {item.min_order.toLocaleString('ko-KR')}개</p>
                   )}
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 mt-1">
                     {/* 수량 조절 */}
                     <div className="flex items-center">
                       <button
@@ -178,7 +196,7 @@ export default function CartPage() {
                         defaultValue={item.quantity}
                         onBlur={(e) => handleQtyInput(item, e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                        className="w-14 h-9 text-center text-base font-medium border border-hairline rounded-[var(--radius-sm)] focus:outline-none focus:border-primary"
+                        className="w-14 h-9 text-center text-base font-medium border border-hairline rounded-[var(--radius-sm)] focus:outline-none focus:border-ink"
                       />
                       <button
                         type="button"
@@ -193,8 +211,8 @@ export default function CartPage() {
                     </div>
 
                     {/* 가격 + 삭제 */}
-                    <div className="flex items-center gap-1">
-                      <div className="text-right">
+                    <div className="flex items-center gap-1 ml-auto">
+                      <div className="text-right whitespace-nowrap">
                         <p className="text-sm font-bold text-ink">
                           {formatPrice(item.price_krw * item.quantity)}
                         </p>
@@ -208,7 +226,7 @@ export default function CartPage() {
                         onClick={() => handleRemove(item)}
                         className="w-11 h-11 -mr-3 flex items-center justify-center text-muted hover:text-error transition-colors"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -231,7 +249,7 @@ export default function CartPage() {
                 </div>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">국내 배송비 (예상)</span>
+                <span className="text-muted">국내 배송비(예상)</span>
                 <span>{formatPrice(SHIPPING_FEE)}</span>
               </div>
               <div className="flex justify-between">
@@ -254,13 +272,14 @@ export default function CartPage() {
               </div>
             )}
             <Button
+              size="lg"
               className="w-full"
               onClick={handleCheckout}
               disabled={ORDERS_PAUSED}
             >
               {ORDERS_PAUSED ? '주문 준비 중' : '주문하기'}
             </Button>
-            <Link href="/shop" className="block text-center text-xs text-muted hover:text-ink mt-3 transition-colors">
+            <Link href="/shop" className="flex items-center justify-center min-h-11 text-sm text-muted hover:text-ink mt-1 transition-colors">
               쇼핑 계속하기
             </Link>
           </div>

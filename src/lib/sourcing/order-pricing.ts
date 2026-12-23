@@ -18,6 +18,11 @@ export interface OrderItemInput {
 
 export class OrderPriceError extends Error {}
 
+/** 공급자 실적 집계 키: 번역 전 판매자명 (없으면 번역된 이름) */
+export function sellerKey(seller: SourcingProduct['seller']): string {
+  return (seller?.name_zh || seller?.name || '').trim().slice(0, 200);
+}
+
 async function loadProduct(productId: string): Promise<SourcingProduct> {
   // 상세 페이지가 이미 만들어 둔 캐시를 우선 사용 (번역 비용 없음)
   const cached = await getCached<SourcingProduct>(`tmapi:product:${productId}`);
@@ -69,6 +74,14 @@ export async function verifyOrderItemPrices<T extends OrderItemInput>(items: T[]
       throw new OrderPriceError('상품 가격이 변경되었습니다. 장바구니를 새로고침한 뒤 다시 주문해주세요.');
     }
 
-    return { ...item, sku_id: sku?.sku_id, sku_name: sku?.name, title: product.title || (item as { title?: string }).title };
+    return {
+      ...item,
+      sku_id: sku?.sku_id,
+      sku_name: sku?.name,
+      title: product.title || (item as { title?: string }).title,
+      // 공급자 실적 집계(get_seller_stats)용 — 번역 전 판매자명을 키로 쓴다
+      seller_id: sellerKey(product.seller) || undefined,
+      seller_name: product.seller?.name || undefined,
+    };
   });
 }

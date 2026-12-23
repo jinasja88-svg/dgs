@@ -33,7 +33,7 @@ interface Props {
 export default function SourcingSearchBar({
   variant = 'compact',
   className,
-  placeholder = '상품명, 1688 URL 또는 상품 ID 검색',
+  placeholder = '상품명 또는 1688 URL 검색',
   autoFocus,
 }: Props) {
   const router = useRouter();
@@ -63,7 +63,7 @@ export default function SourcingSearchBar({
   const isHero = variant === 'hero';
 
   return (
-    <form onSubmit={handleSubmit} className={cn('relative w-full', className)}>
+    <form onSubmit={handleSubmit} role="search" className={cn('relative w-full', className)}>
       <Search
         className={cn(
           'absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none',
@@ -77,10 +77,11 @@ export default function SourcingSearchBar({
         onChange={(e) => setValue(e.target.value)}
         placeholder={placeholder}
         aria-label="상품 검색"
+        enterKeyHint="search"
         className={cn(
           'w-full bg-canvas border border-hairline rounded-full text-ink placeholder:text-muted',
           'focus:outline-none focus:border-ink transition-colors',
-          isHero ? 'pl-11 pr-24 py-3 text-sm' : 'pl-10 pr-4 py-2 text-sm'
+          isHero ? 'pl-11 pr-24 py-3 text-sm' : 'pl-10 pr-4 h-11 md:h-10 text-sm'
         )}
       />
       {isHero && (

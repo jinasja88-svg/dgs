@@ -25,7 +25,9 @@ const CATEGORY_OPTIONS: { value: CSInquiryCategory; label: string }[] = [
 ];
 
 const SELECT_CLASS =
-  'w-full px-3 py-2.5 border border-border rounded-[var(--radius-md)] text-sm focus:outline-none focus:ring-2 focus:ring-primary/20';
+  'w-full px-3.5 py-3 border border-hairline rounded-[var(--radius-sm)] text-base text-ink bg-canvas placeholder:text-muted-soft focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink';
+
+const LABEL_CLASS = 'block text-sm font-medium text-muted mb-1.5';
 
 export default function NewInquiryPage() {
   const router = useRouter();
@@ -38,7 +40,12 @@ export default function NewInquiryPage() {
 
   const { data: orders } = useQuery<SourcingOrder[]>({
     queryKey: ['my-orders-for-inquiry'],
-    queryFn: () => fetch('/api/sourcing/orders').then((r) => r.json()),
+    // 오류 응답({ error })이 와도 선택 목록이 깨지지 않게 배열만 쓴다
+    queryFn: async () => {
+      const r = await fetch('/api/sourcing/orders');
+      const json = r.ok ? await r.json() : [];
+      return Array.isArray(json) ? json : [];
+    },
   });
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -63,26 +70,27 @@ export default function NewInquiryPage() {
       toast.success('문의가 접수되었습니다');
       router.push('/mypage/inquiries');
     } catch {
-      toast.error('문의 접수 중 오류가 발생했습니다. 다시 시도해 주세요.');
+      toast.error('문의를 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumb items={BREADCRUMB} />
 
       <h1 className="text-2xl font-bold text-text-primary mt-6 mb-8">문의 작성</h1>
 
       <form onSubmit={handleSubmit}>
-        <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 space-y-5">
+        <div className="bg-white border border-border rounded-[var(--radius-lg)] p-4 sm:p-5 space-y-5">
           {/* Category */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
-              문의 유형 <span className="text-danger">*</span>
+            <label htmlFor="inquiry-category" className={LABEL_CLASS}>
+              문의 유형 <span className="text-danger" aria-hidden="true">*</span>
             </label>
             <select
+              id="inquiry-category"
               required
               value={category}
               onChange={(e) => setCategory(e.target.value as CSInquiryCategory)}
@@ -99,18 +107,19 @@ export default function NewInquiryPage() {
 
           {/* Related order (optional) */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
-              관련 주문 선택 <span className="text-text-tertiary font-normal">(선택사항)</span>
+            <label htmlFor="inquiry-order" className={LABEL_CLASS}>
+              관련 주문 <span className="text-text-tertiary font-normal">(선택)</span>
             </label>
             <select
+              id="inquiry-order"
               value={orderId}
               onChange={(e) => setOrderId(e.target.value)}
               className={SELECT_CLASS}
             >
-              <option value="">주문을 선택하세요</option>
+              <option value="">선택 안 함</option>
               {orders?.map((order) => (
                 <option key={order.id} value={order.id}>
-                  {order.order_number} - {getSourcingStatusLabel(order.status)}
+                  {order.order_number} · {getSourcingStatusLabel(order.status)}
                 </option>
               ))}
             </select>
@@ -118,10 +127,11 @@ export default function NewInquiryPage() {
 
           {/* Title */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
-              제목 <span className="text-danger">*</span>
+            <label htmlFor="inquiry-title" className={LABEL_CLASS}>
+              제목 <span className="text-danger" aria-hidden="true">*</span>
             </label>
             <input
+              id="inquiry-title"
               required
               type="text"
               maxLength={100}
@@ -134,10 +144,11 @@ export default function NewInquiryPage() {
 
           {/* Content */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
-              내용 <span className="text-danger">*</span>
+            <label htmlFor="inquiry-content" className={LABEL_CLASS}>
+              내용 <span className="text-danger" aria-hidden="true">*</span>
             </label>
             <textarea
+              id="inquiry-content"
               required
               rows={6}
               maxLength={1000}
@@ -152,10 +163,10 @@ export default function NewInquiryPage() {
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 mt-6">
+        <div className="flex justify-end gap-3 mt-6 [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:min-h-11">
           <Button
             type="button"
-            variant="tertiary"
+            variant="secondary"
             size="md"
             onClick={() => router.push('/mypage/inquiries')}
             disabled={isSubmitting}
@@ -169,7 +180,7 @@ export default function NewInquiryPage() {
             isLoading={isSubmitting}
             disabled={isSubmitting}
           >
-            문의 접수
+            문의 보내기
           </Button>
         </div>
       </form>

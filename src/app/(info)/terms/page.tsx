@@ -5,9 +5,9 @@ export const metadata: Metadata = { title: '이용약관' };
 export default function TermsPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <h1 className="text-3xl font-bold text-text-primary mb-2">이용약관</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-text-primary mb-2">이용약관</h1>
       <p className="text-sm text-text-tertiary mb-8">시행일: 2026년 4월 13일</p>
-      <div className="bg-white border border-border rounded-[var(--radius-lg)] p-8 text-sm text-text-secondary leading-relaxed space-y-8">
+      <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 sm:p-8 text-sm text-text-secondary leading-relaxed space-y-8">
 
         {/* 제1조 */}
         <section>
@@ -103,10 +103,10 @@ export default function TermsPage() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse border border-border text-sm mt-2">
               <thead>
-                <tr className="bg-bg-secondary">
-                  <th className="border border-border px-4 py-2 text-left font-semibold">상품 금액 (원화 기준)</th>
-                  <th className="border border-border px-4 py-2 text-left font-semibold">수수료율</th>
-                  <th className="border border-border px-4 py-2 text-left font-semibold">비고</th>
+                <tr className="bg-surface-strong">
+                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">상품 금액 (원화 기준)</th>
+                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">수수료율</th>
+                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">비고</th>
                 </tr>
               </thead>
               <tbody>
@@ -115,7 +115,7 @@ export default function TermsPage() {
                   <td className="border border-border px-4 py-2">10%</td>
                   <td className="border border-border px-4 py-2">최소 수수료 3,000원</td>
                 </tr>
-                <tr className="bg-bg-secondary/50">
+                <tr className="bg-surface-soft">
                   <td className="border border-border px-4 py-2">50,001원 ~ 200,000원</td>
                   <td className="border border-border px-4 py-2">8%</td>
                   <td className="border border-border px-4 py-2"></td>
@@ -125,7 +125,7 @@ export default function TermsPage() {
                   <td className="border border-border px-4 py-2">7%</td>
                   <td className="border border-border px-4 py-2"></td>
                 </tr>
-                <tr className="bg-bg-secondary/50">
+                <tr className="bg-surface-soft">
                   <td className="border border-border px-4 py-2">500,001원 이상</td>
                   <td className="border border-border px-4 py-2">5%</td>
                   <td className="border border-border px-4 py-2"></td>
@@ -144,9 +144,9 @@ export default function TermsPage() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse border border-border text-sm mt-2">
               <thead>
-                <tr className="bg-bg-secondary">
-                  <th className="border border-border px-4 py-2 text-left font-semibold">중량 구간</th>
-                  <th className="border border-border px-4 py-2 text-left font-semibold">배송비</th>
+                <tr className="bg-surface-strong">
+                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">중량 구간</th>
+                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">배송비</th>
                 </tr>
               </thead>
               <tbody>
@@ -154,7 +154,7 @@ export default function TermsPage() {
                   <td className="border border-border px-4 py-2">~1kg</td>
                   <td className="border border-border px-4 py-2">9,000원</td>
                 </tr>
-                <tr className="bg-bg-secondary/50">
+                <tr className="bg-surface-soft">
                   <td className="border border-border px-4 py-2">1kg 초과 ~ 3kg</td>
                   <td className="border border-border px-4 py-2">13,000원</td>
                 </tr>
@@ -162,7 +162,7 @@ export default function TermsPage() {
                   <td className="border border-border px-4 py-2">3kg 초과 ~ 5kg</td>
                   <td className="border border-border px-4 py-2">16,000원</td>
                 </tr>
-                <tr className="bg-bg-secondary/50">
+                <tr className="bg-surface-soft">
                   <td className="border border-border px-4 py-2">5kg 초과 ~ 10kg</td>
                   <td className="border border-border px-4 py-2">22,000원</td>
                 </tr>
@@ -209,19 +209,19 @@ export default function TermsPage() {
           <p className="mb-2">주문 상태에 따른 취소 및 청약철회 가능 여부는 다음과 같습니다.</p>
           <ol className="list-decimal pl-5 space-y-2">
             <li>
-              <strong>결제 전(pending 상태):</strong> 이용자는 자유롭게 주문을 취소할 수 있으며, 별도의 수수료가 부과되지 않습니다.
+              <strong>결제 전(주문 접수 상태):</strong> 이용자는 자유롭게 주문을 취소할 수 있으며, 별도의 수수료가 부과되지 않습니다.
             </li>
             <li>
-              <strong>결제 완료, 1688 구매 전(paid 상태):</strong> 이용자는 주문 취소를 요청할 수 있으며, 결제 금액 전액이 환불됩니다.
+              <strong>결제 완료, 1688 구매 전(결제 완료 상태):</strong> 이용자는 주문 취소를 요청할 수 있으며, 결제 금액 전액이 환불됩니다.
             </li>
             <li>
-              <strong>1688 구매 진행 중(purchasing 상태):</strong> 해외 판매자에게 이미 주문이 접수된 상태이므로 원칙적으로 취소가 불가능합니다. 다만, 회사의 귀책사유(잘못된 상품 주문, 주문 누락 등)로 인한 경우에는 예외적으로 취소 및 환불이 가능합니다.
+              <strong>1688 구매 진행 중(구매 진행중 상태):</strong> 해외 판매자에게 이미 주문이 접수된 상태이므로 원칙적으로 취소가 불가능합니다. 다만, 회사의 귀책사유(잘못된 상품 주문, 주문 누락 등)로 인한 경우에는 예외적으로 취소 및 환불이 가능합니다.
             </li>
             <li>
-              <strong>배송 중(shipping 상태):</strong> 상품이 이미 발송된 상태이므로 취소가 불가능합니다.
+              <strong>배송 중(배송중 상태):</strong> 상품이 이미 발송된 상태이므로 취소가 불가능합니다.
             </li>
             <li>
-              <strong>배송 완료(delivered 상태):</strong> 취소가 불가능하며, 제9조에 따른 반품 및 교환 절차를 통해 처리됩니다.
+              <strong>배송 완료(배송 완료 상태):</strong> 취소가 불가능하며, 제9조에 따른 반품 및 교환 절차를 통해 처리됩니다.
             </li>
           </ol>
           <p className="mt-3">
@@ -240,10 +240,10 @@ export default function TermsPage() {
               주문 내 일부 상품에 대해서만 환불이 필요한 경우, 해당 상품에 대한 부분 환불이 가능합니다.
             </li>
             <li>
-              1688 판매자에게 구매가 완료된 이후(purchasing 상태 이후)에는 이용자의 단순 변심에 의한 환불이 불가능합니다.
+              1688 판매자에게 구매가 완료된 이후(구매 진행중 상태 이후)에는 이용자의 단순 변심에 의한 환불이 불가능합니다.
             </li>
             <li>
-              구매대행 수수료는 1688 구매가 진행되기 전(paid 상태)에 취소된 경우에만 환불됩니다. 구매가 진행된 이후에는 이미 대행 서비스가 이행된 것으로 보아 수수료를 환불하지 않습니다.
+              구매대행 수수료는 1688 구매가 진행되기 전(결제 완료 상태)에 취소된 경우에만 환불됩니다. 구매가 진행된 이후에는 이미 대행 서비스가 이행된 것으로 보아 수수료를 환불하지 않습니다.
             </li>
             <li>
               회사의 귀책사유로 인한 취소의 경우, 결제 금액 전액(수수료 포함)을 환불합니다.
@@ -254,7 +254,7 @@ export default function TermsPage() {
         {/* 제9조 */}
         <section>
           <h2 className="text-lg font-semibold text-text-primary mb-3">제9조 (반품 및 교환)</h2>
-          <p className="mb-2">배송 완료(delivered) 상태의 주문에 한하여 다음과 같이 반품 및 교환이 가능합니다.</p>
+          <p className="mb-2">배송 완료 상태의 주문에 한하여 다음과 같이 반품 및 교환이 가능합니다.</p>
           <ol className="list-decimal pl-5 space-y-2">
             <li>
               <strong>불량, 파손, 오배송의 경우:</strong> 상품 수령일로부터 7일 이내에 회사에 신고하여야 하며, 이 경우 교환 또는 환불 처리됩니다. 반품에 소요되는 배송비는 회사가 부담합니다. 불량 및 파손의 입증을 위해 이용자는 상품 사진 등 증거자료를 제출하여야 합니다.

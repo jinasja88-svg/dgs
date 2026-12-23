@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Package } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import Skeleton from '@/components/ui/Skeleton';
-import { formatPrice, formatDate } from '@/lib/utils';
+import { formatPrice, formatDate, getSourcingStatusLabel } from '@/lib/utils';
+import { getProgressLabel, isIntlPaymentDue } from '@/lib/fulfillment';
 import OrderItemImage from '@/components/sourcing/OrderItemImage';
 import type { SourcingOrder } from '@/types';
 
@@ -24,8 +25,8 @@ export default function SourcingOrdersPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-text-primary">내주문목록</h1>
-        <p className="text-sm text-text-tertiary mt-1">소싱 주문 내역을 확인하세요</p>
+        <h1 className="text-2xl font-bold text-text-primary">주문 내역</h1>
+        <p className="text-sm text-text-tertiary mt-1">진행 단계와 결제 상태를 확인하세요</p>
       </div>
 
       {isLoading ? (
@@ -81,7 +82,10 @@ export default function SourcingOrdersPage() {
                     {order.items.length > 1 && ` 외 ${order.items.length - 1}건`}
                   </p>
                   <p className="text-xs text-text-tertiary">
-                    수량: {order.items.reduce((sum, item) => sum + item.quantity, 0)}개
+                    수량: {order.items.reduce((sum, item) => sum + item.quantity, 0).toLocaleString('ko-KR')}개
+                    {(order.status === 'purchasing' || order.status === 'shipping') && order.fulfillment_stage && (
+                      <span className="text-text-secondary"> · {getProgressLabel(order, getSourcingStatusLabel)}</span>
+                    )}
                   </p>
                 </div>
                 <div className="text-right">
@@ -90,6 +94,9 @@ export default function SourcingOrdersPage() {
                   </p>
                   {order.status === 'pending' && (
                     <p className="text-xs font-medium text-primary-active mt-0.5">결제 대기 · 눌러서 결제</p>
+                  )}
+                  {isIntlPaymentDue(order) && (
+                    <p className="text-xs font-medium text-primary-active mt-0.5">국제운송비 {formatPrice(order.intl_shipping_fee!)} 결제 대기</p>
                   )}
                 </div>
               </div>

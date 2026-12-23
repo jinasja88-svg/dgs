@@ -181,7 +181,7 @@ export default function ProductCard({
 
         {/* Price — single Ddalkkak unit price (margin baked in by mapper) */}
         <div className="pt-0.5">
-          <p className="text-[11px] text-muted">{product.import_unit_label || '* 수입시 예상 단가'}</p>
+          <p className="text-[11px] text-muted">{(product.import_unit_label || '수입 시 예상 단가').replace(/^\*\s*/, '').replace('수입시', '수입 시')}</p>
           <p className="text-base text-ink flex items-baseline gap-1.5">
             <span className="font-semibold">{formatPrice(product.price_krw)}</span>
             <span className="text-muted text-xs">/</span>
@@ -198,14 +198,14 @@ export default function ProductCard({
           <p className="text-xs flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted pt-0.5">
             {rating != null && (
               <span className="inline-flex items-center gap-0.5 text-ink">
-                <Star className="w-3 h-3 fill-ink stroke-ink" strokeWidth={1.5} />
+                <Star className="w-3 h-3 fill-ink stroke-ink" strokeWidth={1.5} aria-label="평점" />
                 {rating.toFixed(1)}
               </span>
             )}
             {product.seller?.years ? <span>{product.seller.years}년 거래</span> : null}
             {product.seller?.is_super_factory && (
               <span className="inline-flex items-center gap-0.5">
-                <Factory className="w-3 h-3" />
+                <Factory className="w-3 h-3" aria-hidden="true" />
                 공장
               </span>
             )}
@@ -215,7 +215,7 @@ export default function ProductCard({
         {/* Trust signals — sellochomes-style strip */}
         {signals.length > 0 && (
           <p className="text-[11px] text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
-            <Truck className="w-3 h-3 text-muted-soft" />
+            <Truck className="w-3 h-3 text-muted-soft" aria-hidden="true" />
             {signals.slice(0, 3).map((signal) => (
               <span key={signal}>{signal}</span>
             ))}

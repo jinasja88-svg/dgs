@@ -47,7 +47,8 @@ export default function ProfilePage() {
       }
 
       if (error && !data) {
-        setLoadError(`프로필 로드 실패: ${error.message}`);
+        console.error('[profile] load failed:', error.message);
+        setLoadError('프로필을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return;
       }
       if (data) {
@@ -75,7 +76,7 @@ export default function ProfilePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) {
-      toast.error('프로필이 아직 로드되지 않았습니다.');
+      toast.error('프로필을 아직 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
     setIsSaving(true);
@@ -86,7 +87,8 @@ export default function ProfilePage() {
       .eq('id', profile.id);
 
     if (error) {
-      toast.error(`저장 실패: ${error.message}`);
+      console.error('[profile] save failed:', error.message);
+      toast.error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } else {
       toast.success('프로필이 저장되었습니다.');
     }
@@ -119,12 +121,12 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-lg mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <Breadcrumb items={[{ label: '마이페이지', href: '/mypage' }, { label: '프로필 편집' }]} />
+      <Breadcrumb items={[{ label: '마이페이지', href: '/mypage' }, { label: '프로필 설정' }]} />
 
-      <h1 className="text-2xl font-bold text-text-primary mt-6 mb-8">프로필 편집</h1>
+      <h1 className="text-2xl font-bold text-text-primary mt-6 mb-8">프로필 설정</h1>
 
       {loadError && (
-        <div className="mb-6 p-3 bg-danger-5 border border-danger/20 rounded-[var(--radius-md)] text-sm text-danger">
+        <div role="alert" className="mb-6 p-3 bg-danger-5 border border-danger/20 rounded-[var(--radius-md)] text-sm text-danger">
           {loadError}
         </div>
       )}
@@ -136,24 +138,29 @@ export default function ProfilePage() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="이름을 입력하세요"
+          autoComplete="name"
         />
         <Input
           label="연락처"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           placeholder="010-0000-0000"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
         />
 
         {/* 취향 카테고리 */}
         {categories && categories.length > 0 && (
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">
+            <p id="preferred-categories-label" className="text-sm font-medium text-muted">
               관심 카테고리
               <span className="ml-1.5 text-xs font-normal text-text-tertiary">
-                ({preferredCategories.length}/{MAX_PREFERRED}) — 선택한 카테고리가 쇼핑 홈 상단에 표시됩니다
+                {preferredCategories.length}/{MAX_PREFERRED}
               </span>
-            </label>
-            <div className="flex flex-wrap gap-2">
+            </p>
+            <p className="text-xs text-text-tertiary mt-0.5 mb-2">선택한 카테고리가 상품 검색 화면 맨 앞에 표시됩니다.</p>
+            <div role="group" aria-labelledby="preferred-categories-label" className="flex flex-wrap gap-2">
               {categories.map((cat) => {
                 const isSelected = preferredCategories.includes(cat.name);
                 return (
@@ -161,10 +168,11 @@ export default function ProfilePage() {
                     key={cat.id}
                     type="button"
                     onClick={() => toggleCategory(cat.name)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-full text-xs font-medium transition-colors ${
+                    aria-pressed={isSelected}
+                    className={`flex items-center gap-1.5 px-3.5 min-h-9 border rounded-full text-[13px] font-medium transition-colors ${
                       isSelected
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-white border-border text-text-secondary hover:border-primary hover:text-primary'
+                        ? 'bg-ink text-on-primary border-ink'
+                        : 'bg-white border-border text-text-secondary hover:border-ink hover:text-ink'
                     }`}
                   >
                     <span>{cat.icon}</span>
@@ -176,16 +184,16 @@ export default function ProfilePage() {
           </div>
         )}
 
-        <Button type="submit" isLoading={isSaving} className="w-full">
+        <Button type="submit" size="lg" isLoading={isSaving} className="w-full">
           저장하기
         </Button>
       </form>
 
       {/* 회원탈퇴 */}
       <section className="mt-12 pt-6 border-t border-border">
-        <h2 className="text-sm font-semibold text-text-primary mb-1.5">회원탈퇴</h2>
+        <h2 className="text-sm font-semibold text-text-primary mb-1.5">회원 탈퇴</h2>
         <p className="text-xs text-text-tertiary leading-relaxed mb-3">
-          탈퇴하면 프로필, 배송지, 찜목록, 검색 기록이 즉시 삭제되며 복구할 수 없습니다.
+          탈퇴하면 프로필, 배송지, 찜 목록, 검색 기록이 즉시 삭제되며 복구할 수 없습니다.
           주문·결제 기록은 관련 법령에 따라 5년간 보관한 뒤 파기합니다.
           진행 중인 주문이 있으면 배송 완료 또는 취소 후 탈퇴할 수 있습니다.
         </p>
@@ -193,14 +201,14 @@ export default function ProfilePage() {
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
-            className="text-sm text-danger underline underline-offset-2"
+            className="inline-flex items-center min-h-11 text-sm text-danger underline underline-offset-2"
           >
-            회원탈퇴 진행
+            회원 탈퇴하기
           </button>
         ) : (
           <div className="p-4 border border-danger/30 bg-danger-5 rounded-[var(--radius-md)] space-y-3">
             <Input
-              label="확인을 위해 '탈퇴'를 입력해주세요"
+              label="확인을 위해 '탈퇴'를 입력해 주세요"
               value={deleteConfirm}
               onChange={(e) => setDeleteConfirm(e.target.value.trim())}
               placeholder="탈퇴"

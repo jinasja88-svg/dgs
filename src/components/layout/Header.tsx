@@ -19,6 +19,7 @@ export default function Header() {
   const supabase = createClient();
   // 로그인 후 보던 화면으로 돌아오도록 현재 경로를 넘긴다
   const pathname = usePathname();
+  const isAuthPage = !!pathname && ['/login', '/signup', '/reset-password'].some((p) => pathname.startsWith(p));
   const loginHref = pathname && pathname !== '/' && !pathname.startsWith('/login') ? `/login?redirect=${encodeURIComponent(pathname)}` : '/login';
 
   useEffect(() => {
@@ -123,22 +124,23 @@ export default function Header() {
                     type="button"
                     onClick={handleLogout}
                     aria-label="로그아웃"
-                    className="flex items-center gap-1.5 p-2 text-sm text-text-tertiary hover:text-danger transition-colors"
+                    title="로그아웃"
+                    className="flex items-center justify-center w-10 h-10 -mr-2 text-sm text-text-tertiary hover:text-danger transition-colors"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
                 </div>
-              ) : (
+              ) : !isAuthPage ? (
                 <Link
                   href={loginHref}
-                  className="hidden md:inline-flex items-center px-4 py-2 bg-primary text-white text-[15px] font-bold rounded-[var(--radius-md)] hover:bg-primary-60 transition-colors"
+                  className="hidden md:inline-flex items-center px-4 py-2 bg-primary text-white text-[15px] font-bold rounded-[var(--radius-sm)] hover:bg-primary-60 transition-colors"
                 >
                   로그인
                 </Link>
-              )}
+              ) : null}
 
               {/* 모바일: 장바구니·마이는 하단 탭에 있다. 비로그인이면 로그인 버튼만 보여준다 */}
-              {!user && (
+              {!user && !isAuthPage && (
                 <Link
                   href={loginHref}
                   className="md:hidden inline-flex items-center min-h-11 px-3 text-sm font-semibold text-primary-active"

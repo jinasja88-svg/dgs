@@ -95,7 +95,7 @@ export default function ApiMonitorPage() {
       </div>
 
       {/* 기간 필터 */}
-      <div className="flex gap-1 p-1 bg-surface rounded-[var(--radius-lg)] w-fit">
+      <div className="flex gap-1 p-1 bg-surface-soft rounded-[var(--radius-lg)] w-fit">
         {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
           <button
             key={p}
@@ -114,8 +114,8 @@ export default function ApiMonitorPage() {
         {[
           { icon: Activity, label: '총 호출', value: `${total}회`, color: 'text-primary bg-primary-5' },
           { icon: CheckCircle, label: '성공', value: `${successCount}회`, color: 'text-success bg-success/10' },
-          { icon: AlertCircle, label: '에러', value: `${errorCount}건 (${errorRate}%)`, color: errorCount > 0 ? 'text-danger bg-danger/10' : 'text-text-tertiary bg-surface' },
-          { icon: Clock, label: '평균 응답시간', value: total ? `${avgMs}ms` : '-', color: avgMs > 3000 ? 'text-warning bg-warning/10' : 'text-text-secondary bg-surface' },
+          { icon: AlertCircle, label: '에러', value: `${errorCount}건 (${errorRate}%)`, color: errorCount > 0 ? 'text-danger bg-danger/10' : 'text-text-tertiary bg-surface-soft' },
+          { icon: Clock, label: '평균 응답시간', value: total ? `${avgMs}ms` : '-', color: avgMs > 3000 ? 'text-warning bg-warning/10' : 'text-text-secondary bg-surface-soft' },
         ].map((card) => (
           <div key={card.label} className="bg-white rounded-[var(--radius-lg)] p-5 shadow-card">
             <div className="flex items-center gap-2 mb-3">
@@ -134,7 +134,7 @@ export default function ApiMonitorPage() {
         <h2 className="text-sm font-semibold text-text-primary mb-4">엔드포인트별 통계</h2>
         {isLoading ? (
           <div className="space-y-3">
-            {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-surface rounded-[var(--radius-md)] animate-pulse" />)}
+            {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-surface-soft rounded-[var(--radius-md)] animate-pulse" />)}
           </div>
         ) : epStats.length === 0 ? (
           <p className="text-sm text-text-tertiary text-center py-8">호출 기록 없음</p>
@@ -144,7 +144,7 @@ export default function ApiMonitorPage() {
               const pct = total > 0 ? Math.round((ep.count / total) * 100) : 0;
               const errRate = ep.count > 0 ? ((ep.errorCount / ep.count) * 100).toFixed(1) : '0.0';
               return (
-                <div key={ep.endpoint} className="bg-surface rounded-[var(--radius-lg)] p-4">
+                <div key={ep.endpoint} className="bg-surface-soft rounded-[var(--radius-lg)] p-4">
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-sm font-medium text-text-primary">
                       {ENDPOINT_LABELS[ep.endpoint] || ep.endpoint}
@@ -193,7 +193,7 @@ export default function ApiMonitorPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-surface">
+              <thead className="bg-surface-soft">
                 <tr>
                   {['시각', '엔드포인트', '응답시간', '에러 내용'].map((h) => (
                     <th key={h} className="px-4 py-3 text-left font-medium text-text-tertiary">{h}</th>

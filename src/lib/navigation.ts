@@ -30,11 +30,11 @@ export interface NavItem {
  * 모바일 하단 탭이 공유하는 단일 출처.
  */
 export const navItems: NavItem[] = [
-  { label: '아이템검색', href: '/shop', icon: Search },
-  { label: '쿠팡분석', href: '/coupang', icon: TrendingUp },
+  { label: '상품 검색', href: '/shop', icon: Search },
+  { label: '쿠팡 분석', href: '/coupang', icon: TrendingUp },
   { label: '상세페이지', href: '/detail-generator', icon: FileText },
-  { label: '내찜목록', href: '/wishlist', icon: Heart },
-  { label: '내주문목록', href: '/sourcing-orders', icon: ClipboardList },
+  { label: '찜 목록', href: '/wishlist', icon: Heart },
+  { label: '주문 내역', href: '/sourcing-orders', icon: ClipboardList },
 ];
 
 /**

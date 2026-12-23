@@ -3,7 +3,7 @@
 import { useState, use, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Minus, Plus, ShoppingCart, ArrowLeft, Heart, ExternalLink, AlertCircle, Star, MessageSquare, Factory, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, ArrowLeft, Heart, ExternalLink, AlertCircle, AlertTriangle, Star, MessageSquare, Factory, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
@@ -16,6 +16,8 @@ import { getTierForQuantity, getUnitPrice } from '@/lib/sourcing/pricing';
 import { addRecentlyViewed } from '@/lib/recently-viewed';
 import { createClient } from '@/lib/supabase';
 import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE, ORDERS_PAUSED_TITLE } from '@/lib/ordering';
+import { getImportNotices } from '@/lib/sourcing/import-rules';
+import { SHIPPING_METHODS } from '@/lib/fulfillment';
 import type { SourcingProduct } from '@/types';
 
 const WISHLIST_KEY = 'ddalkkak-wishlist';
@@ -26,6 +28,10 @@ function proxyImg(url: string): string {
     return `/api/image-proxy?url=${encodeURIComponent(url)}`;
   }
   return url;
+}
+
+function displayProductNotices(product: SourcingProduct | null) {
+  return product ? getImportNotices({ title: product.title, title_zh: product.title_zh, category: product.category }) : [];
 }
 
 function formatNumber(value?: number): string | null {
@@ -96,6 +102,20 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
 
   // 상세 API 실패 시 검색 결과 fallback 사용 (hooks 이후, 조건부 렌더링 이전에 선언)
   const displayProduct = product || fallbackProduct || null;
+
+  // 공급자의 딸깍소싱 실제 주문 실적 (배송 완료 3건 이상일 때만 표시)
+  const sellerKey = (product?.seller?.name_zh || product?.seller?.name || '').trim();
+  const { data: sellerStats } = useQuery<{ verified: boolean; delivered_orders?: number; inspected_orders?: number; issue_orders?: number }>({
+    queryKey: ['seller-stats', sellerKey],
+    queryFn: async () => {
+      const r = await fetch(`/api/sourcing/seller-stats?seller=${encodeURIComponent(sellerKey)}`);
+      return r.ok ? r.json() : { verified: false };
+    },
+    enabled: !!sellerKey,
+    staleTime: 10 * 60_000,
+  });
+  // 상품명 기준 수입 주의 안내 (배터리·드론·식물 등 배송 불가 품목, KC 인증 대상 등)
+  const importNotices = displayProductNotices(product || fallbackProduct || null);
 
   const selectedSkuData = displayProduct?.skus?.find((s) => s.sku_id === selectedSku);
   // 단가는 서버 주문 검증과 같은 규칙(옵션가 또는 수량 구간가)으로 계산한다. 마진은 mapper가 이미 반영.
@@ -333,7 +353,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
       </button>
 
       {isError && (
-        <div role="alert" className="mb-4 flex items-start gap-3 rounded-[var(--radius-md)] border border-border bg-surface p-4 text-sm">
+        <div role="alert" className="mb-4 flex items-start gap-3 rounded-[var(--radius-md)] border border-border bg-surface-soft p-4 text-sm">
           <AlertCircle className="w-5 h-5 flex-shrink-0 text-danger mt-0.5" />
           <div className="flex-1">
             <p className="font-medium text-text-primary">옵션·재고 등 상세 정보를 불러오지 못했습니다.</p>
@@ -398,11 +418,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
               <span className="text-sm text-text-tertiary">
                 ¥{formatCny(currentPriceCny)}{currentPriceCnyMax ? `~${formatCny(currentPriceCnyMax)}` : ''}
               </span>
-              <span className="text-xs text-text-tertiary">{displayProduct!.import_unit_label || '* 수입시 예상 단가'}</span>
+              <span className="text-xs text-text-tertiary">{displayProduct!.import_unit_label || '수입 시 예상 단가'}</span>
             </div>
 
             {displayProduct!.seller && (
-              <div className="p-4 bg-surface rounded-[var(--radius-md)] mb-4 text-sm">
+              <div className="p-4 bg-surface-soft rounded-[var(--radius-md)] mb-4 text-sm">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span className="font-semibold text-ink">{displayProduct!.seller.name}</span>
                   {rating && (
@@ -414,6 +434,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
                   {displayProduct!.seller.years && <span className="text-text-tertiary">{displayProduct!.seller.years}년 거래</span>}
                   {displayProduct!.seller.location && <span className="text-text-tertiary">{displayProduct!.seller.location}</span>}
                 </div>
+                {sellerStats?.verified && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-success-60">
+                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    딸깍소싱 배송 완료 {sellerStats.delivered_orders}건
+                    {sellerStats.inspected_orders ? ` · 검수 ${sellerStats.inspected_orders}건 중 문제 ${sellerStats.issue_orders ?? 0}건` : ''}
+                  </p>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
                   <InfoStat label={salesLabel} value={salesValue} />
                   <InfoStat label="재구매율" value={repurchasePct != null ? `${Math.round(repurchasePct)}%` : '-'} />
@@ -536,7 +563,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
                   aria-label="수량 줄이기"
                   onClick={() => setQuantity(Math.max(minOrder, quantity - 1))}
                   disabled={quantity <= minOrder}
-                  className="w-11 h-11 flex items-center justify-center border border-border rounded-[var(--radius-sm)] hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent"
+                  className="w-11 h-11 flex items-center justify-center border border-border rounded-[var(--radius-sm)] hover:bg-surface-soft disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
@@ -558,7 +585,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
                   type="button"
                   aria-label="수량 늘리기"
                   onClick={() => setQuantity(Math.max(minOrder, quantity + 1))}
-                  className="w-11 h-11 flex items-center justify-center border border-border rounded-[var(--radius-sm)] hover:bg-surface"
+                  className="w-11 h-11 flex items-center justify-center border border-border rounded-[var(--radius-sm)] hover:bg-surface-soft"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -569,6 +596,24 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
             </div>
 
             {/* Price breakdown */}
+            {importNotices.length > 0 && (
+              <div role="note" aria-label="수입 주의 안내" className="mb-4 rounded-[var(--radius-md)] border border-warning/30 bg-warning-5 p-4">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  <AlertTriangle className="w-4 h-4 text-warning flex-shrink-0" aria-hidden="true" />
+                  주문 전에 확인해 주세요
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {importNotices.map((n) => (
+                    <li key={n.id} className="text-xs text-text-secondary leading-relaxed">
+                      <span className="font-semibold text-ink">{n.title}</span>
+                      <span className="block">{n.body}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[11px] text-text-tertiary leading-relaxed">상품명을 기준으로 한 자동 안내이며 실제와 다를 수 있습니다.</p>
+              </div>
+            )}
+
             <div className="bg-surface-soft rounded-[var(--radius-md)] p-4 mb-6 space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted">상품 금액</span>
@@ -580,14 +625,14 @@ export default function ProductDetailPage({ params }: { params: Promise<{ produc
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">국제운송 · 통관비</span>
-                <span className="text-text-secondary">별도 견적</span>
+                <span className="text-text-secondary">입고 후 견적</span>
               </div>
               <div className="border-t border-hairline pt-2 flex justify-between font-bold text-base">
                 <span>지금 결제할 금액</span>
                 <span className="text-primary-active">{formatPrice(totalPrice)}</span>
               </div>
               <p className="text-xs text-text-secondary leading-relaxed">
-                국제운송비와 통관비(관·부가세)는 상품 무게·부피가 확인된 뒤 견적을 따로 안내드리며, 이 금액에는 포함되어 있지 않습니다.
+                국제운송비와 통관비(관·부가세)는 이 금액에 포함되어 있지 않습니다. 상품이 중국 물류센터에 입고되어 무게·부피가 확인되면 견적을 안내드리고, 결제하시면 한국으로 출고됩니다({SHIPPING_METHODS.sea.label} {SHIPPING_METHODS.sea.leadTime}, {SHIPPING_METHODS.air.label} {SHIPPING_METHODS.air.leadTime}).
                 소싱 주문은 사업자 회원 전용입니다(주문 시 사업자 정보 입력).
               </p>
             </div>
@@ -895,7 +940,7 @@ function RatingsSection({ productId }: { productId: string }) {
           {!isLoading1688 && ratings.length > 0 && (
             <span className={cn(
               'text-xs px-1.5 py-0.5 rounded-full',
-              activeTab === '1688' ? 'bg-primary/10 text-primary' : 'bg-surface text-text-tertiary'
+              activeTab === '1688' ? 'bg-primary/10 text-primary' : 'bg-surface-soft text-text-tertiary'
             )}>
               {ratings.length}
             </span>
@@ -915,7 +960,7 @@ function RatingsSection({ productId }: { productId: string }) {
           {!isLoadingSite && siteReviews.length > 0 && (
             <span className={cn(
               'text-xs px-1.5 py-0.5 rounded-full',
-              activeTab === 'site' ? 'bg-primary/10 text-primary' : 'bg-surface text-text-tertiary'
+              activeTab === 'site' ? 'bg-primary/10 text-primary' : 'bg-surface-soft text-text-tertiary'
             )}>
               {siteReviews.length}
             </span>
@@ -972,7 +1017,7 @@ function RatingsSection({ productId }: { productId: string }) {
                     <p className="text-xs text-text-tertiary mt-1">{rating.content_zh}</p>
                   )}
                   {rating.sku_info && (
-                    <span className="inline-block mt-1.5 px-2 py-0.5 bg-surface text-xs text-text-tertiary rounded-[var(--radius-sm)]">
+                    <span className="inline-block mt-1.5 px-2 py-0.5 bg-surface-soft text-xs text-text-tertiary rounded-[var(--radius-sm)]">
                       {rating.sku_info}
                     </span>
                   )}
@@ -994,7 +1039,7 @@ function RatingsSection({ productId }: { productId: string }) {
               {ratings.length > 3 && (
                 <button
                   onClick={() => setShowAll1688(!showAll1688)}
-                  className="w-full py-3 text-sm text-primary hover:bg-surface transition-colors"
+                  className="w-full py-3 text-sm text-primary hover:bg-surface-soft transition-colors"
                 >
                   {showAll1688 ? '접기' : `리뷰 ${ratings.length}건 전체 보기`}
                 </button>
@@ -1040,7 +1085,7 @@ function RatingsSection({ productId }: { productId: string }) {
               {siteReviews.length > 3 && (
                 <button
                   onClick={() => setShowAllSite(!showAllSite)}
-                  className="w-full py-3 text-sm text-primary hover:bg-surface transition-colors"
+                  className="w-full py-3 text-sm text-primary hover:bg-surface-soft transition-colors"
                 >
                   {showAllSite ? '접기' : `리뷰 ${siteReviews.length}건 전체 보기`}
                 </button>

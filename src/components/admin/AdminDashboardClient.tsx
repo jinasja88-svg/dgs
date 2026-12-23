@@ -18,7 +18,7 @@ const STATUS_COLORS: Record<string, string> = {
   pending: 'bg-warning',
   paid: 'bg-info',
   purchasing: 'bg-primary',
-  shipping: 'bg-secondary',
+  shipping: 'bg-primary',
   delivered: 'bg-success',
   cancelled: 'bg-danger',
 };
@@ -171,7 +171,7 @@ export default function AdminDashboardClient() {
                       <span className="text-xs text-text-secondary">{getSourcingStatusLabel(status as SourcingOrderStatus)}</span>
                       <span className="text-xs font-medium text-text-primary">{count}건 ({pct}%)</span>
                     </div>
-                    <div className="h-2 bg-surface rounded-full overflow-hidden">
+                    <div className="h-2 bg-surface-soft rounded-full overflow-hidden">
                       <div className={`h-full rounded-full ${STATUS_COLORS[status] || 'bg-gray-400'}`} style={{ width: `${pct}%` }} />
                     </div>
                   </div>
@@ -194,7 +194,7 @@ export default function AdminDashboardClient() {
               { label: '평균 응답', value: apiSummary.total ? `${apiSummary.avgMs}ms` : '-' },
               { label: '에러', value: `${apiSummary.errorCount}건` },
             ].map((item) => (
-              <div key={item.label} className="bg-surface rounded-[var(--radius-md)] p-3 text-center">
+              <div key={item.label} className="bg-surface-soft rounded-[var(--radius-md)] p-3 text-center">
                 <p className="text-lg font-bold text-text-primary">{item.value}</p>
                 <p className="text-[11px] text-text-tertiary mt-0.5">{item.label}</p>
               </div>
@@ -207,7 +207,7 @@ export default function AdminDashboardClient() {
                 return (
                   <div key={endpoint} className="flex items-center gap-2">
                     <span className="text-xs text-text-tertiary w-24 truncate">{endpoint}</span>
-                    <div className="flex-1 h-1.5 bg-surface rounded-full overflow-hidden">
+                    <div className="flex-1 h-1.5 bg-surface-soft rounded-full overflow-hidden">
                       <div className="h-full bg-primary rounded-full" style={{ width: `${pct}%` }} />
                     </div>
                     <span className="text-xs font-medium text-text-primary w-8 text-right">{count}</span>
@@ -234,7 +234,7 @@ export default function AdminDashboardClient() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-surface">
+              <thead className="bg-surface-soft">
                 <tr>
                   {['주문번호', '상태', '금액', '날짜', '운송장', ''].map((h) => (
                     <th key={h} className={`px-4 py-3 whitespace-nowrap font-medium text-text-tertiary ${h === '' ? 'text-right' : 'text-left'}`}>{h}</th>

@@ -48,6 +48,9 @@ export default function FilterSidebar({
         />
       )}
       <aside
+        aria-label="상품 필터"
+        // 닫힌 서랍은 화면 밖에 있을 뿐이라, 키보드·스크린리더가 들어가지 않게 막는다
+        inert={isDrawer && !visible}
         className={cn(
           isDrawer
             ? cn(
@@ -59,13 +62,21 @@ export default function FilterSidebar({
       >
         <div
           className={cn(
-            isDrawer ? 'p-5' : 'bg-canvas border border-hairline rounded-[var(--radius-md)] p-3 sticky top-20'
+            // 서랍(터치)에서는 줄 높이·글자를 키워 누르기 쉽게 한다
+            isDrawer
+              ? 'p-5 [&_[data-filter-row]]:min-h-11 [&_[data-filter-row]]:items-center [&_[data-filter-row]]:text-sm [&_[data-filter-row]>span:first-child]:mt-0 [&_ul]:space-y-0 [&_[data-filter-currency]]:h-10 [&_[data-filter-currency]]:text-sm [&_[data-filter-price]]:h-11'
+              : 'bg-canvas border border-hairline rounded-[var(--radius-md)] p-3 sticky top-20'
           )}
         >
           {isDrawer ? (
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-2 -mr-3">
               <h2 className="text-base font-semibold text-ink">필터</h2>
-              <button onClick={onClose} aria-label="닫기" className="text-muted">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="필터 닫기"
+                className="w-11 h-11 flex items-center justify-center text-muted hover:text-ink"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -74,10 +85,11 @@ export default function FilterSidebar({
               <h2 className="text-sm font-semibold text-ink">필터</h2>
               {activeCount > 0 && (
                 <button
+                  type="button"
                   onClick={onReset}
                   className="text-[11px] text-muted hover:text-ink underline whitespace-nowrap"
                 >
-                  {activeCount} · 초기화
+                  초기화 ({activeCount})
                 </button>
               )}
             </div>
@@ -98,12 +110,13 @@ export default function FilterSidebar({
             <RadioList<ShopRatingFilter>
               options={(['any', '4', '4.5', '5'] as const).map((v) => ({
                 value: v,
-                label: RATING_LABELS[v],
+                // 별은 아이콘으로 그리므로 라벨의 ★ 문자는 뺀다 (별이 두 개로 보이던 문제)
+                label: RATING_LABELS[v].replace(/^★\s*/, ''),
               }))}
               value={filters.rating}
               onChange={(next) => onChange({ rating: next })}
               renderIcon={(opt) =>
-                opt.value !== 'any' ? <Star className="w-3.5 h-3.5 fill-ink text-ink" /> : null
+                opt.value !== 'any' ? <Star className="w-3.5 h-3.5 fill-ink text-ink" aria-label="별점" /> : null
               }
             />
           </Section>
@@ -138,16 +151,18 @@ export default function FilterSidebar({
           {isDrawer && (
             <div className="flex items-center gap-2 pt-4 border-t border-hairline-soft sticky bottom-0 bg-canvas pb-[calc(0.5rem+var(--safe-area-bottom))]">
               <button
+                type="button"
                 onClick={onReset}
-                className="flex-1 h-11 rounded-[var(--radius-sm)] border border-ink text-ink font-medium"
+                className="flex-1 h-12 rounded-[var(--radius-sm)] border border-ink text-ink font-medium"
               >
                 초기화
               </button>
               <button
+                type="button"
                 onClick={onClose}
-                className="flex-1 h-11 rounded-[var(--radius-sm)] bg-primary text-on-primary font-medium"
+                className="flex-[2] h-12 rounded-[var(--radius-sm)] bg-primary text-on-primary font-medium"
               >
-                결과 보기{typeof resultCount === 'number' ? ` (${resultCount}개)` : ''}
+                {typeof resultCount === 'number' ? `상품 ${resultCount.toLocaleString('ko-KR')}개 보기` : '결과 보기'}
               </button>
             </div>
           )}
@@ -213,6 +228,10 @@ function PriceSection({
         {(['KRW', 'CNY'] as const).map((cur) => (
           <button
             key={cur}
+            type="button"
+            data-filter-currency
+            aria-pressed={filters.priceCurrency === cur}
+            aria-label={cur === 'KRW' ? '원화(₩) 기준' : '위안화(¥) 기준'}
             onClick={() => onChange({ priceCurrency: cur })}
             className={cn(
               'flex-1 h-7 rounded-[var(--radius-sm)] text-[11px] font-medium transition',
@@ -226,25 +245,29 @@ function PriceSection({
         ))}
       </div>
       <div className="space-y-1.5">
-        <div className="flex items-center border border-hairline rounded-[var(--radius-sm)] focus-within:border-ink focus-within:border-2 px-2">
+        <div className="flex items-center border border-hairline rounded-[var(--radius-sm)] focus-within:border-ink focus-within:ring-1 focus-within:ring-ink px-2">
           <span className="text-xs text-muted">{currencySymbol}</span>
           <input
             type="number"
             min="0"
             inputMode="numeric"
             placeholder="최소"
+            aria-label="최소 가격"
+            data-filter-price
             value={minStr}
             onChange={(e) => setMinStr(e.target.value)}
             className="w-full h-8 pl-1 text-xs bg-transparent focus:outline-none placeholder:text-muted-soft min-w-0"
           />
         </div>
-        <div className="flex items-center border border-hairline rounded-[var(--radius-sm)] focus-within:border-ink focus-within:border-2 px-2">
+        <div className="flex items-center border border-hairline rounded-[var(--radius-sm)] focus-within:border-ink focus-within:ring-1 focus-within:ring-ink px-2">
           <span className="text-xs text-muted">{currencySymbol}</span>
           <input
             type="number"
             min="0"
             inputMode="numeric"
             placeholder="최대"
+            aria-label="최대 가격"
+            data-filter-price
             value={maxStr}
             onChange={(e) => setMaxStr(e.target.value)}
             className="w-full h-8 pl-1 text-xs bg-transparent focus:outline-none placeholder:text-muted-soft min-w-0"
@@ -283,6 +306,9 @@ function CheckboxList<T extends string>({
           <li key={opt.value}>
             <button
               type="button"
+              role="checkbox"
+              aria-checked={checked}
+              data-filter-row
               onClick={() => toggle(opt.value)}
               className="flex items-start gap-2 text-xs text-ink hover:underline w-full leading-snug"
             >
@@ -322,6 +348,9 @@ function RadioList<T extends string>({
           <li key={opt.value}>
             <button
               type="button"
+              role="radio"
+              aria-checked={selected}
+              data-filter-row
               onClick={() => onChange(opt.value)}
               className="flex items-center gap-2 text-xs text-ink hover:underline w-full"
             >

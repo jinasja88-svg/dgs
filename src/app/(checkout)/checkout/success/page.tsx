@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { clearBuyNow, clearCart } from '@/lib/cart';
+import { parseIntlPaymentId } from '@/lib/fulfillment';
 
 function SuccessContent() {
   const router = useRouter();
@@ -19,6 +20,9 @@ function SuccessContent() {
   const errorMessage = searchParams.get('message');
   // 결제가 시작된 곳 (cart | buy-now | resume) — 그에 맞는 것만 비운다
   const source = searchParams.get('source');
+  // 국제운송비(견적) 추가 결제: paymentId 가 주문번호-INTL 이거나, 주문 상세에서 확인을 마치고 ?kind=intl 로 들어온다
+  const intlOrderNumber = paymentId ? parseIntlPaymentId(paymentId) : null;
+  const isIntl = !!intlOrderNumber || searchParams.get('kind') === 'intl' || source === 'intl';
   // 결제 정보 없이 이 주소만 열면 '결제 완료'를 보여주지 않는다
   const hasPaymentContext = !!paymentId || !!errorCode || (confirmed && !!orderId);
 
@@ -35,8 +39,9 @@ function SuccessContent() {
       return;
     }
 
+    const failOrder = intlOrderNumber || paymentId;
     const failUrl = (message: string) =>
-      `/checkout/fail?${paymentId ? `order=${encodeURIComponent(paymentId)}&` : ''}message=${encodeURIComponent(message)}`;
+      `/checkout/fail?${failOrder ? `order=${encodeURIComponent(failOrder)}&` : ''}${isIntl ? 'kind=intl&' : ''}message=${encodeURIComponent(message)}`;
 
     // 리다이렉트 결제 실패·취소 → fail 페이지로 (PG 원문 메시지 대신 안내 문구)
     if (errorCode) {
@@ -58,7 +63,7 @@ function SuccessContent() {
             return;
           }
           if (source === 'buy-now') clearBuyNow();
-          else if (source !== 'resume') clearCart();
+          else if (source !== 'resume' && !isIntl) clearCart();
           setOrderNumber(data.orderNumber || paymentId);
           setState('done');
         })
@@ -66,7 +71,7 @@ function SuccessContent() {
           router.replace(failUrl('결제 확인 중 네트워크 오류가 발생했습니다. 주문 내역에서 결제 상태를 확인해주세요.'));
         });
     }
-  }, [paymentId, confirmed, errorCode, errorMessage, router, source, hasPaymentContext]);
+  }, [paymentId, confirmed, errorCode, errorMessage, router, source, hasPaymentContext, intlOrderNumber, isIntl]);
 
   if (state === 'confirming' || !hasPaymentContext) {
     return (
@@ -78,15 +83,39 @@ function SuccessContent() {
     );
   }
 
+  if (isIntl) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-20 text-center">
+        <CheckCircle2 className="w-16 h-16 text-success mx-auto mb-6" />
+        <h1 className="text-2xl font-bold text-ink mb-2">국제운송비 결제 완료</h1>
+        <p className="text-muted mb-2">결제를 확인했습니다. 이제 상품을 포장해 한국으로 보냅니다.</p>
+        {orderNumber && <p className="text-sm text-muted mb-6">주문번호: {orderNumber}</p>}
+        <ol className="text-left text-sm text-body bg-surface-soft rounded-[var(--radius-md)] p-4 mb-8 space-y-2">
+          <li><span className="font-semibold text-ink">1. 포장·출고</span> — 중국 물류센터에서 포장해 출고합니다.</li>
+          <li><span className="font-semibold text-ink">2. 국제 운송·통관</span> — 해운은 출고 후 7~15일, 항공은 2~5일 정도 걸립니다.</li>
+          <li><span className="font-semibold text-ink">3. 국내 배송</span> — 통관을 마치면 운송장 번호를 주문 내역에서 볼 수 있습니다.</li>
+        </ol>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Link
+            href={orderNumber ? `/sourcing-orders/${orderNumber}` : '/sourcing-orders'}
+            className="px-6 py-3 bg-primary text-white rounded-[var(--radius-md)] font-medium hover:opacity-90 transition-opacity"
+          >
+            주문 진행 상황 보기
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-lg mx-auto px-4 py-20 text-center">
       <CheckCircle2 className="w-16 h-16 text-success mx-auto mb-6" />
       <h1 className="text-2xl font-bold text-ink mb-2">결제 완료!</h1>
       <p className="text-muted mb-2">주문이 성공적으로 처리되었습니다.</p>
       {orderNumber && <p className="text-sm text-muted mb-6">주문번호: {orderNumber}</p>}
-      <ol className="text-left text-sm text-body bg-surface rounded-[var(--radius-md)] p-4 mb-8 space-y-2">
+      <ol className="text-left text-sm text-body bg-surface-soft rounded-[var(--radius-md)] p-4 mb-8 space-y-2">
         <li><span className="font-semibold text-ink">1. 1688 구매 진행</span> — 담당자가 판매자에게 주문하고 재고를 확인합니다.</li>
-        <li><span className="font-semibold text-ink">2. 국제운송·통관비 견적</span> — 상품 무게·부피가 확인되면 따로 안내드리며, 확인 후 추가 결제가 진행됩니다.</li>
+        <li><span className="font-semibold text-ink">2. 국제운송비 견적·결제</span> — 중국 물류센터에서 무게·부피를 확인한 뒤 주문 내역에 견적을 올려 드립니다. 결제하시면 출고됩니다.</li>
         <li><span className="font-semibold text-ink">3. 배송</span> — 통관 후 국내 배송이 시작되면 운송장 번호를 주문 내역에서 볼 수 있습니다.</li>
       </ol>
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -98,7 +127,7 @@ function SuccessContent() {
         </Link>
         <Link
           href="/shop"
-          className="px-6 py-3 border border-hairline rounded-[var(--radius-md)] font-medium text-muted hover:bg-surface transition-colors"
+          className="px-6 py-3 border border-hairline rounded-[var(--radius-md)] font-medium text-muted hover:bg-surface-soft transition-colors"
         >
           계속 쇼핑하기
         </Link>

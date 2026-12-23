@@ -1,0 +1,109 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
+import { createAdminClient } from '@/lib/supabase-admin';
+import { isAdmin } from '@/lib/auth';
+import { SHIPPING_METHODS, isShippingMethod } from '@/lib/fulfillment';
+import { summarizeImportNotices } from '@/lib/sourcing/import-rules';
+import type { BusinessInfo, ShippingAddress, SourcingOrderItem } from '@/types';
+
+const MAX_ORDERS = 200;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const HEADERS = [
+  '주문번호', '주문일', '배송방식', '수취인', '연락처', '우편번호', '주소', '상세주소',
+  '사업자 상호', '사업자등록번호', '대표자',
+  '상품명', '옵션', '수량', '단가(위안)', '금액(위안)', '상품 URL', '이미지 URL', '판매자', '통관 주의', '요청사항',
+];
+
+/** CSV 셀: 따옴표 이스케이프 + 엑셀 수식 주입 방지 (=, +, -, @ 로 시작하는 값) */
+function cell(value: unknown): string {
+  let s = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+/**
+ * 배송대행 파트너(동백인터내셔널)에게 보낼 주문서 엑셀(CSV).
+ * 파트너와 API 연동이 없어 엑셀 파일·카카오톡·이메일로 주문서를 전달한다.
+ * body.ids 가 없으면 아직 내보내지 않은 '결제 완료' 주문 전부. 내보낸 주문에는 exported_at 을 찍는다.
+ */
+export async function POST(request: NextRequest) {
+  const supabase = await createServerSupabaseClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: '로그인이 필요합니다.' }, { status: 401 });
+  if (!(await isAdmin(user.id))) return NextResponse.json({ error: '권한이 없습니다.' }, { status: 403 });
+
+  const body = await request.json().catch(() => ({}));
+  const ids: string[] = Array.isArray(body?.ids)
+    ? body.ids.filter((v: unknown): v is string => typeof v === 'string' && UUID.test(v)).slice(0, MAX_ORDERS)
+    : [];
+
+  const admin = createAdminClient();
+  let query = admin
+    .from('sourcing_orders')
+    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, admin_note')
+    .order('created_at', { ascending: true })
+    .limit(MAX_ORDERS);
+  query = ids.length ? query.in('id', ids) : query.eq('status', 'paid').is('exported_at', null);
+
+  const { data: orders, error } = await query;
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // 결제 전·취소 주문은 발주 대상이 아니다
+  const exportable = (orders ?? []).filter((o) => o.status !== 'pending' && o.status !== 'cancelled');
+  if (!exportable.length) {
+    return NextResponse.json({ error: '내보낼 주문이 없습니다. (결제 완료 주문만 내보낼 수 있습니다)' }, { status: 404 });
+  }
+
+  const rows: string[] = [HEADERS.map(cell).join(',')];
+  for (const order of exportable) {
+    const address = (order.shipping_address ?? {}) as Partial<ShippingAddress>;
+    const business = (order.business_info ?? {}) as Partial<BusinessInfo>;
+    const method = isShippingMethod(order.shipping_method) ? SHIPPING_METHODS[order.shipping_method].label : '해운';
+    const orderedAt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(order.created_at));
+    for (const item of (order.items ?? []) as SourcingOrderItem[]) {
+      rows.push(
+        [
+          order.order_number,
+          orderedAt,
+          method,
+          address.name,
+          address.phone,
+          address.postal_code,
+          address.address,
+          address.detail_address,
+          business.company_name,
+          business.registration_number,
+          business.representative,
+          item.title,
+          item.sku_name,
+          item.quantity,
+          item.price_cny,
+          Math.round(item.price_cny * item.quantity * 100) / 100,
+          `https://detail.1688.com/offer/${item.product_id}.html`,
+          item.image,
+          item.seller_id || item.seller_name,
+          summarizeImportNotices(item.title || ''),
+          '',
+        ]
+          .map(cell)
+          .join(',')
+      );
+    }
+  }
+
+  await admin
+    .from('sourcing_orders')
+    .update({ exported_at: new Date().toISOString() })
+    .in('id', exportable.map((o) => o.id));
+
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+  // BOM: 엑셀이 UTF-8 한글을 바로 읽도록
+  return new NextResponse(`\uFEFF${rows.join('\r\n')}\r\n`, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="ddalkkak-orders-${today}.csv"`,
+      'X-Exported-Orders': String(exportable.length),
+      'Cache-Control': 'no-store',
+    },
+  });
+}

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 export default function OrderItemImage({ src, className }: { src?: string | null; className?: string }) {
   const url = src && /alicdn\.com|1688\.com\/img/.test(src) ? `/api/image-proxy?url=${encodeURIComponent(src)}` : src;
   return (
-    <div className={cn('flex-shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-surface flex items-center justify-center', className)}>
+    <div className={cn('flex-shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-surface-soft flex items-center justify-center', className)}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover" />

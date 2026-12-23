@@ -45,9 +45,10 @@ const steps = [
     icon: Ship,
     title: '4. 통관 · 배송',
     body: [
-      '주문이 확정되면 1688에서 상품을 대신 구매하고 중국 현지 검수 후 국제 운송을 진행합니다.',
+      '주문이 확정되면 1688에서 상품을 대신 구매하고, 중국 물류센터에 입고되면 수량과 상태를 검수합니다.',
+      '검수 후 무게·부피를 확인해 국제운송비 견적을 주문 내역에 올려 드립니다. 결제하시면 포장해 한국으로 출고합니다.',
       '통관 완료 후 국내 택배로 입력하신 배송지로 발송됩니다.',
-      '진행 상황은 마이페이지 > 주문목록에서 단계별로 확인할 수 있습니다.',
+      '진행 상황은 주문 내역에서 단계별로 확인할 수 있고, 단계가 바뀌면 앱 알림으로 알려 드립니다.',
     ],
   },
   {
@@ -75,7 +76,7 @@ export default function GuidePage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <Breadcrumb items={[{ label: '홈', href: '/' }, { label: '이용안내' }]} />
 
-      <h1 className="text-3xl font-bold text-text-primary mt-6 mb-2">이용안내</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-text-primary mt-6 mb-2">이용안내</h1>
       <p className="text-text-tertiary mb-6">
         상품 검색부터 통관·배송·환불까지, 해외 구매대행 이용 전 과정을 안내합니다.
       </p>
@@ -98,20 +99,20 @@ export default function GuidePage() {
       </div>
 
       {/* 목차 */}
-      <nav className="bg-surface rounded-[var(--radius-lg)] p-5 mb-10">
+      <nav aria-label="목차" className="bg-surface-soft rounded-[var(--radius-lg)] p-5 mb-10">
         <p className="text-sm font-semibold text-text-secondary mb-3">목차</p>
-        <ol className="grid sm:grid-cols-2 gap-y-1.5 gap-x-4">
+        <ol className="grid sm:grid-cols-2 gap-x-4">
           {steps.map((s) => (
             <li key={s.id}>
-              <a href={`#${s.id}`} className="text-sm text-text-secondary hover:text-primary transition-colors">
+              <a href={`#${s.id}`} className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">
                 {s.title}
               </a>
             </li>
           ))}
-          <li><a href="#fee" className="text-sm text-text-secondary hover:text-primary transition-colors">구매대행 수수료 안내</a></li>
-          <li><a href="#timeline" className="text-sm text-text-secondary hover:text-primary transition-colors">배송·통관 소요기간</a></li>
-          <li><a href="#shipping-fee" className="text-sm text-text-secondary hover:text-primary transition-colors">국내 배송비 안내</a></li>
-          <li><a href="#refund" className="text-sm text-text-secondary hover:text-primary transition-colors">청약철회·교환·환불 규정</a></li>
+          <li><a href="#fee" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">구매대행 수수료 안내</a></li>
+          <li><a href="#timeline" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">배송·통관 소요기간</a></li>
+          <li><a href="#shipping-fee" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">국내 배송비 안내</a></li>
+          <li><a href="#refund" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">청약철회·교환·환불 규정</a></li>
         </ol>
       </nav>
 
@@ -147,21 +148,21 @@ export default function GuidePage() {
           <p className="text-sm text-text-secondary mb-3 leading-relaxed">
             상품 결제 금액(원화 기준)에 따라 아래 구간별 구매대행 수수료가 적용되며, 상품 표시 단가에 포함되어 안내됩니다.
           </p>
-          <div className="border border-border rounded-[var(--radius-lg)] overflow-hidden bg-white">
+          <div className="border border-border rounded-[var(--radius-lg)] overflow-x-auto bg-white">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-surface text-text-secondary">
-                  <th className="px-4 py-2.5 text-left font-semibold">상품 금액(원화)</th>
-                  <th className="px-4 py-2.5 text-left font-semibold">대행 수수료</th>
-                  <th className="px-4 py-2.5 text-left font-semibold">비고</th>
+                <tr className="bg-surface-soft text-text-secondary">
+                  <th className="px-3 sm:px-4 py-2.5 text-left font-semibold whitespace-nowrap">상품 금액(원화)</th>
+                  <th className="px-3 sm:px-4 py-2.5 text-left font-semibold whitespace-nowrap">수수료</th>
+                  <th className="px-3 sm:px-4 py-2.5 text-left font-semibold whitespace-nowrap">비고</th>
                 </tr>
               </thead>
               <tbody>
                 {FEE_TABLE.map((r, i) => (
                   <tr key={i} className="border-t border-border-light">
-                    <td className="px-4 py-2.5 text-text-secondary">{r.range}</td>
-                    <td className="px-4 py-2.5 font-semibold text-text-primary">{r.rate}</td>
-                    <td className="px-4 py-2.5 text-text-tertiary">{r.note}</td>
+                    <td className="px-3 sm:px-4 py-2.5 text-text-secondary whitespace-nowrap">{r.range}</td>
+                    <td className="px-3 sm:px-4 py-2.5 font-semibold text-text-primary whitespace-nowrap">{r.rate}</td>
+                    <td className="px-3 sm:px-4 py-2.5 text-text-tertiary">{r.note}</td>
                   </tr>
                 ))}
               </tbody>
@@ -182,13 +183,15 @@ export default function GuidePage() {
             <h2 className="text-xl font-bold text-text-primary">배송 · 통관 소요기간</h2>
           </div>
           <p className="text-sm text-text-secondary mb-3 leading-relaxed">
-            주문 확정일로부터 배송 완료까지 <strong>통상 7~15 영업일</strong>이 소요됩니다. 배송은 아래 3단계로 진행됩니다.
+            국제 배송 방식은 주문할 때 고릅니다. 중국 물류센터 출고 후 받으실 때까지 <strong>해운은 7~15일, 항공은 2~5일</strong> 정도 걸리며,
+            여기에 판매자 발송과 입고·검수 기간이 더해집니다. 배송은 아래 순서로 진행됩니다.
           </p>
           <ol className="space-y-2 mb-3">
             {[
-              '1단계 (중국 국내배송): 1688 판매자 → 중국 내 배송대행지(배대지)',
-              '2단계 (국제배송): 중국 배대지 → 한국 (통관 포함)',
-              '3단계 (국내배송): 통관 완료 후 이용자 배송지까지 국내 택배',
+              '1단계 (중국 국내배송): 1688 판매자 → 중국 물류센터, 입고 후 검수',
+              '2단계 (국제운송비 결제): 무게·부피 확인 후 견적 안내 → 주문 내역에서 결제 (견적 안내 후 30일 안에 결제하지 않으면 보관 기한이 끝나 상품이 폐기될 수 있습니다)',
+              '3단계 (국제배송): 포장·출고 → 한국 도착 → 통관',
+              '4단계 (국내배송): 통관 완료 후 이용자 배송지까지 국내 택배',
             ].map((t, i) => (
               <li key={i} className="flex gap-2 text-sm text-text-secondary leading-relaxed">
                 <span className="text-primary mt-0.5 flex-shrink-0">·</span><span>{t}</span>
@@ -197,7 +200,8 @@ export default function GuidePage() {
           </ol>
           <p className="text-xs text-text-tertiary leading-relaxed">
             ※ 통관 지연(세관 검사·서류 보완), 중국 연휴(춘절·국경절), 판매자 재고 부족, 천재지변·국제 물류 혼잡 등
-            불가항력 사유로 지연될 수 있으며, 지연 시 즉시 안내드립니다. 통관을 위해 개인통관고유부호가 필요합니다.
+            불가항력 사유로 지연될 수 있으며, 지연 시 즉시 안내드립니다. 무게 4kg 미만이고 세 변의 합이 80cm 이내인 상자는 부피 할증이 없습니다.
+            배터리 제품, 드론, 살아 있는 식물·씨앗, 이미테이션, 성분을 확인할 수 없는 상품 등은 배송대행이 불가합니다.
           </p>
         </section>
 
@@ -253,7 +257,7 @@ export default function GuidePage() {
       </div>
 
       {/* CTA */}
-      <div className="mt-12 text-center bg-primary-5 rounded-[var(--radius-xl)] p-8">
+      <div className="mt-12 text-center bg-primary-5 rounded-[var(--radius-lg)] p-6 sm:p-8">
         <Headphones className="w-8 h-8 text-primary mx-auto mb-3" />
         <h2 className="text-xl font-bold mb-2">더 궁금한 점이 있으신가요?</h2>
         <p className="text-sm text-text-secondary mb-5">
@@ -262,13 +266,13 @@ export default function GuidePage() {
         <div className="flex items-center justify-center gap-3">
           <Link
             href="/faq"
-            className="inline-flex items-center px-5 py-2.5 bg-white border border-border text-text-primary text-sm font-medium rounded-[var(--radius-md)] hover:border-primary transition-colors"
+            className="inline-flex items-center min-h-11 px-5 py-2.5 bg-white border border-ink text-text-primary text-sm font-medium rounded-[var(--radius-sm)] hover:bg-surface-soft transition-colors"
           >
             자주 묻는 질문
           </Link>
           <Link
             href="/contact"
-            className="inline-flex items-center px-5 py-2.5 bg-primary text-white text-sm font-medium rounded-[var(--radius-md)] hover:bg-primary-60 transition-colors"
+            className="inline-flex items-center min-h-11 px-5 py-2.5 bg-primary text-white text-sm font-medium rounded-[var(--radius-sm)] hover:bg-primary-60 transition-colors"
           >
             문의하기
           </Link>

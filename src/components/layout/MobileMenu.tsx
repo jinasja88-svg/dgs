@@ -20,8 +20,8 @@ const toolItems = [
 
 const supportItems = [
   { label: '공지사항', href: '/notices', icon: Bell },
-  { label: '이용안내 · FAQ', href: '/faq', icon: HelpCircle },
-  { label: '사용자 매뉴얼', href: '/guide', icon: BookOpen },
+  { label: '이용안내', href: '/guide', icon: BookOpen },
+  { label: '자주 묻는 질문', href: '/faq', icon: HelpCircle },
   { label: '문의하기', href: '/contact', icon: Headphones },
   { label: '회사소개 · 사업자 정보', href: '/about', icon: Building2 },
 ];
@@ -101,7 +101,7 @@ export default function MobileMenu({ isOpen, onClose, user, onLogout }: MobileMe
             <Link
               href="/login"
               onClick={onClose}
-              className="block w-full text-center py-3 bg-primary text-white text-[15px] font-bold rounded-[var(--radius-md)] hover:bg-primary-60 transition-colors"
+              className="block w-full text-center py-3 bg-primary text-white text-[15px] font-bold rounded-[var(--radius-sm)] hover:bg-primary-60 transition-colors"
             >
               로그인
             </Link>

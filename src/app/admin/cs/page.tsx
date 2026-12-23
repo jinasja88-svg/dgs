@@ -148,7 +148,7 @@ export default function AdminCSPage() {
       <h1 className="text-2xl font-bold text-text-primary mb-6">CS 관리</h1>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 p-1 bg-surface rounded-[var(--radius-lg)] w-fit mb-6">
+      <div className="flex gap-1 p-1 bg-surface-soft rounded-[var(--radius-lg)] w-fit mb-6">
         <button
           onClick={() => setActiveTab('inquiries')}
           className={
@@ -205,7 +205,7 @@ export default function AdminCSPage() {
             <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-surface">
+                  <thead className="bg-surface-soft">
                     <tr>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">번호</th>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">고객</th>
@@ -270,7 +270,7 @@ export default function AdminCSPage() {
             <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-surface">
+                  <thead className="bg-surface-soft">
                     <tr>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">번호</th>
                       <th className="px-4 py-3 text-left font-medium text-text-tertiary">고객</th>
@@ -320,7 +320,7 @@ export default function AdminCSPage() {
           <div className="space-y-4">
             <div>
               <p className="text-sm font-medium text-text-primary mb-1.5">문의 내용</p>
-              <div className="px-3 py-2.5 bg-surface border border-border rounded-[var(--radius-md)] text-sm text-text-secondary whitespace-pre-wrap">
+              <div className="px-3 py-2.5 bg-surface-soft border border-border rounded-[var(--radius-md)] text-sm text-text-secondary whitespace-pre-wrap">
                 {selectedInquiry.content}
               </div>
             </div>
@@ -365,7 +365,7 @@ export default function AdminCSPage() {
           <div className="space-y-4">
             <div>
               <p className="text-sm font-medium text-text-primary mb-1.5">반품 상세 내용</p>
-              <div className="px-3 py-2.5 bg-surface border border-border rounded-[var(--radius-md)] text-sm text-text-secondary whitespace-pre-wrap">
+              <div className="px-3 py-2.5 bg-surface-soft border border-border rounded-[var(--radius-md)] text-sm text-text-secondary whitespace-pre-wrap">
                 {selectedReturn.detail}
               </div>
             </div>

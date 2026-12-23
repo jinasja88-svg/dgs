@@ -270,6 +270,28 @@ export async function sendPushToAdmins(msg: PushMessage): Promise<{ sent: number
   }
 }
 
+/** 세부 진행 단계가 바뀔 때 고객에게 보낼 문구. 알림이 필요 없는 단계는 null */
+export function getOrderStagePush(stage: string, orderNumber: string): Pick<PushMessage, 'title' | 'body'> | null {
+  switch (stage) {
+    case 'cn_ordered':
+      return { title: '구매 대행을 시작했습니다', body: `주문 ${orderNumber} 상품을 1688 판매자에게 주문했습니다.` };
+    case 'warehouse_in':
+      return { title: '물류센터에 입고되었습니다', body: `주문 ${orderNumber} 상품이 중국 물류센터에 도착해 검수 중입니다.` };
+    case 'quote_sent':
+      return { title: '국제운송비 견적이 도착했습니다', body: `주문 ${orderNumber}의 국제운송비를 확인하고 결제해 주세요. 결제 후 출고됩니다.` };
+    case 'quote_paid':
+      return { title: '국제운송비 결제가 완료되었습니다', body: `주문 ${orderNumber}의 출고를 준비합니다.` };
+    case 'departed':
+      return { title: '한국으로 출발했습니다', body: `주문 ${orderNumber}이(가) 중국에서 출고되어 한국으로 오고 있습니다.` };
+    case 'customs':
+      return { title: '통관 중입니다', body: `주문 ${orderNumber}이(가) 한국 세관에서 통관 절차를 밟고 있습니다.` };
+    case 'kr_delivery':
+      return { title: '국내 배송을 시작했습니다', body: `주문 ${orderNumber}이(가) 통관을 마치고 국내 택배로 배송 중입니다.` };
+    default:
+      return null;
+  }
+}
+
 /** 주문 상태 변경 시 고객에게 보낼 문구. 알림이 필요 없는 상태는 null */
 export function getOrderStatusPush(status: string, orderNumber: string): Pick<PushMessage, 'title' | 'body'> | null {
   switch (status) {

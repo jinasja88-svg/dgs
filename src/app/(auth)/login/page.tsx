@@ -233,7 +233,7 @@ function LoginContent() {
               disabled={!!oauthLoading}
               className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-black rounded-[var(--radius-md)] text-sm font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#ffffff">
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">
                 <path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.02-1.5-2.62-1.7-3.19-1.73-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.67-2.15.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.31-.89-2.33-3.54zM14.18 6.1c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.58-2.57 1.32-.56.65-1.06 1.7-.93 2.7.98.08 1.98-.5 2.59-1.24z" />
               </svg>
               {oauthLoading === 'apple' ? '이동 중…' : 'Apple로 계속하기'}
@@ -242,9 +242,9 @@ function LoginContent() {
           <button
             onClick={() => handleOAuth('google')}
             disabled={!!oauthLoading}
-            className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-border rounded-[var(--radius-md)] hover:bg-surface transition-colors text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-border rounded-[var(--radius-md)] hover:bg-surface-soft transition-colors text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
           >
-            <svg className="w-5 h-5" viewBox="0 0 24 24">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
               <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
               <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
@@ -258,7 +258,7 @@ function LoginContent() {
             disabled={!!oauthLoading}
             className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-[#FEE500] rounded-[var(--radius-md)] hover:bg-[#FDD800] transition-colors text-sm font-medium text-[#191919] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#FEE500]"
           >
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#191919">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#191919" aria-hidden="true">
               <path d="M12 3C6.48 3 2 6.36 2 10.44c0 2.62 1.75 4.93 4.38 6.24l-1.12 4.16a.37.37 0 00.56.4l4.83-3.2c.44.04.89.06 1.35.06 5.52 0 10-3.36 10-7.5S17.52 3 12 3z" />
             </svg>
             {oauthLoading === 'kakao' ? '이동 중…' : '카카오로 계속하기'}
@@ -288,7 +288,7 @@ function LoginContent() {
               placeholder="이메일"
               aria-label="이메일"
               autoComplete="email"
-              className="w-full px-4 py-3 border border-border rounded-[var(--radius-md)] text-base focus:outline-none focus:border-primary"
+              className="w-full px-4 py-3 border border-border rounded-[var(--radius-md)] text-base focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink"
             />
             <input
               type="password"
@@ -297,9 +297,9 @@ function LoginContent() {
               placeholder="비밀번호"
               aria-label="비밀번호"
               autoComplete="current-password"
-              className="w-full px-4 py-3 border border-border rounded-[var(--radius-md)] text-base focus:outline-none focus:border-primary"
+              className="w-full px-4 py-3 border border-border rounded-[var(--radius-md)] text-base focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink"
             />
-            {emailError && <p role="alert" className="text-xs text-danger">{emailError}</p>}
+            {emailError && <p role="alert" className="text-sm text-danger">{emailError}</p>}
             <button
               type="submit"
               disabled={emailLoading || !email || !password}
@@ -307,7 +307,10 @@ function LoginContent() {
             >
               {emailLoading ? '로그인 중...' : '이메일로 로그인'}
             </button>
-            <p className="text-xs text-text-tertiary">비밀번호를 잊으셨다면 고객센터(문의하기)로 연락해주세요.</p>
+            <p className="text-xs text-text-tertiary">
+              비밀번호를 잊으셨다면{' '}
+              <a href="/reset-password" className="underline text-text-secondary">비밀번호 재설정 안내</a>를 확인해 주세요.
+            </p>
           </form>
         )}
       </div>

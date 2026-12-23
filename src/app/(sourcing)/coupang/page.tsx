@@ -398,7 +398,7 @@ export default function CoupangPage() {
             onClick={() => setFavOnly((v) => !v)}
             className={cn(
               'px-3 py-1 rounded-full text-xs font-medium transition-colors',
-              favOnly ? 'bg-yellow-400 text-white' : 'bg-surface text-text-secondary hover:bg-yellow-50'
+              favOnly ? 'bg-yellow-400 text-white' : 'bg-surface-soft text-text-secondary hover:bg-yellow-50'
             )}
           >
             ★ 즐겨찾기만
@@ -449,7 +449,7 @@ export default function CoupangPage() {
                 'px-3 py-1 rounded-full text-xs font-medium transition-colors',
                 deliveryType === type
                   ? 'bg-primary text-white'
-                  : 'bg-surface text-text-secondary hover:bg-primary-5'
+                  : 'bg-surface-soft text-text-secondary hover:bg-primary-5'
               )}
             >
               {label}
@@ -506,7 +506,7 @@ export default function CoupangPage() {
       <div className="bg-white rounded-[var(--radius-lg)] border border-border-light overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-surface border-b border-border-light">
+            <tr className="bg-surface-soft border-b border-border-light">
               <th className="px-2 py-2.5 text-center font-medium text-text-tertiary w-8">★</th>
               <th className="px-3 py-2.5 text-left font-medium text-text-tertiary w-12">#</th>
               <th
@@ -626,7 +626,7 @@ export default function CoupangPage() {
                               'px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap transition-colors',
                               i === 0
                                 ? 'bg-primary-5 text-primary hover:bg-primary hover:text-white'
-                                : 'bg-surface text-text-secondary hover:bg-border-light'
+                                : 'bg-surface-soft text-text-secondary hover:bg-border-light'
                             )}
                           >
                             {kw}

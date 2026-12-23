@@ -2,13 +2,15 @@ import * as PortOne from '@portone/browser-sdk/v2';
 import { isNative } from '@/lib/capacitor';
 import { NATIVE_APP_SCHEME } from '@/lib/native-scheme';
 
-/** 결제가 어디서 시작됐는지 — 결제 완료 후 무엇을 비울지 결정한다 (resume: 주문 내역에서 이어서 결제) */
-export type PaySource = 'cart' | 'buy-now' | 'resume';
+/** 결제가 어디서 시작됐는지 — 결제 완료 후 무엇을 비울지 결정한다 (resume: 주문 내역에서 이어서 결제, intl: 국제운송비 추가 결제) */
+export type PaySource = 'cart' | 'buy-now' | 'resume' | 'intl';
 export type PayMethod = 'CARD' | 'EASY_PAY';
 
 export interface PayableOrder {
   order_number: string;
-  /** 서버가 확정한 결제 금액 (상품 + 배송비 + 수수료) */
+  /** 포트원 paymentId. 생략하면 주문번호 (국제운송비 결제는 intlPaymentId(주문번호)) */
+  paymentId?: string;
+  /** 서버가 확정한 결제 금액 (상품 + 배송비 + 수수료, 또는 국제운송비 견적) */
   amount: number;
   orderName: string;
 }
@@ -53,7 +55,7 @@ export async function payForOrder(
   const payment = await PortOne.requestPayment({
     storeId,
     channelKey,
-    paymentId: order.order_number,
+    paymentId: order.paymentId ?? order.order_number,
     orderName: order.orderName,
     totalAmount: order.amount,
     currency: 'CURRENCY_KRW',

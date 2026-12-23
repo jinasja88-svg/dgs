@@ -147,7 +147,7 @@ export default function AdminConsultationsPage() {
                     ? 'bg-primary text-white'
                     : filter === f.key
                       ? 'bg-white/20'
-                      : 'bg-surface'
+                      : 'bg-surface-soft'
                 )}
               >
                 {f.count}
@@ -209,7 +209,7 @@ export default function AdminConsultationsPage() {
                     <span
                       className={cn(
                         'px-1.5 py-0.5 rounded font-semibold',
-                        r.seen ? 'bg-surface text-text-tertiary' : 'bg-primary text-white'
+                        r.seen ? 'bg-surface-soft text-text-tertiary' : 'bg-primary text-white'
                       )}
                     >
                       {r.seen ? '봤음' : '안 봄'}
@@ -220,9 +220,9 @@ export default function AdminConsultationsPage() {
                       </span>
                     )}
                     {!r.ai_enabled ? (
-                      <span className="px-1.5 py-0.5 rounded bg-surface text-text-secondary">AI 꺼짐</span>
+                      <span className="px-1.5 py-0.5 rounded bg-surface-soft text-text-secondary">AI 꺼짐</span>
                     ) : r.ai_paused ? (
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface text-text-secondary">
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-soft text-text-secondary">
                         <Bot className="w-3 h-3" /> 담당자 응대 중
                       </span>
                     ) : null}

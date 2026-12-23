@@ -194,7 +194,8 @@ export default function SupportChatWidget() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="고객센터 채팅"
+        aria-label={open ? '고객센터 채팅 닫기' : '고객센터 채팅 열기'}
+        aria-expanded={open}
         className="fixed right-4 bottom-[calc(var(--mobile-bottom-nav-height)+var(--mobile-action-bar-height,0px)+var(--safe-area-bottom)+1rem)] md:bottom-6 z-50 w-14 h-14 rounded-full bg-primary text-white shadow-lg flex items-center justify-center hover:bg-primary-60 transition-colors"
       >
         {open ? <X className="w-6 h-6" /> : <Headphones className="w-6 h-6" />}
@@ -202,15 +203,20 @@ export default function SupportChatWidget() {
 
       {/* 채팅 패널 */}
       {open && (
-        <div className="fixed right-4 bottom-[calc(var(--mobile-bottom-nav-height)+var(--mobile-action-bar-height,0px)+var(--safe-area-bottom)+5.5rem)] md:bottom-24 z-50 w-[calc(100vw-2rem)] max-w-[360px] h-[480px] max-h-[70vh] bg-white border border-hairline rounded-[var(--radius-lg)] shadow-xl flex flex-col overflow-hidden">
+        <div role="dialog" aria-label="고객센터 채팅" className="fixed right-4 bottom-[calc(var(--mobile-bottom-nav-height)+var(--mobile-action-bar-height,0px)+var(--safe-area-bottom)+5.5rem)] md:bottom-24 z-50 w-[calc(100vw-2rem)] max-w-[360px] h-[480px] max-h-[calc(100dvh-var(--mobile-bottom-nav-height)-var(--mobile-action-bar-height,0px)-var(--safe-area-bottom)-var(--safe-area-top)-10.5rem)] md:max-h-[70vh] bg-white border border-hairline rounded-[var(--radius-lg)] shadow-xl flex flex-col overflow-hidden">
           {/* 헤더 */}
-          <div className="flex items-center justify-between px-4 py-3 bg-primary text-white flex-shrink-0">
+          <div className="flex items-center justify-between pl-4 pr-1.5 py-1 bg-primary text-white flex-shrink-0">
             <div className="flex items-center gap-2">
               <Headphones className="w-4 h-4" />
               <span className="text-sm font-semibold">고객센터</span>
             </div>
-            <button onClick={() => setOpen(false)} aria-label="닫기">
-              <X className="w-4 h-4" />
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="채팅 닫기"
+              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/15 transition-colors"
+            >
+              <X className="w-5 h-5" />
             </button>
           </div>
 
@@ -222,12 +228,12 @@ export default function SupportChatWidget() {
               <p className="text-sm text-ink">실시간 상담은 로그인 후 이용할 수 있어요.</p>
               <Link
                 href={`/login?redirect=${encodeURIComponent(pathname || '/shop')}`}
-                className="px-4 py-2 bg-primary text-white text-sm font-semibold rounded-[var(--radius-md)] hover:bg-primary-60 transition-colors"
+                className="inline-flex items-center justify-center min-h-11 px-5 bg-primary text-white text-sm font-semibold rounded-[var(--radius-sm)] hover:bg-primary-60 transition-colors"
               >
                 로그인하기
               </Link>
-              <Link href="/contact" className="text-xs text-muted hover:text-primary">
-                또는 문의 폼으로 남기기
+              <Link href="/contact" className="inline-flex items-center min-h-9 text-xs text-muted underline underline-offset-2 hover:text-ink">
+                문의 양식으로 남기기
               </Link>
             </div>
           ) : (
@@ -235,13 +241,13 @@ export default function SupportChatWidget() {
               <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-2 bg-surface">
                 {messages.length === 0 ? (
                   <div className="py-6 text-center">
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-muted leading-relaxed break-keep px-2">
                       {aiActive
                         ? '무엇을 도와드릴까요? AI 상담원이 바로 답변드리고, 확인이 필요한 내용은 담당자가 이어서 안내드려요.'
-                        : '무엇을 도와드릴까요? 메시지를 남겨주시면 순차적으로 답변드립니다.'}
+                        : '무엇을 도와드릴까요? 메시지를 남겨 주시면 순서대로 답변드립니다.'}
                     </p>
                     {errorMessage && (
-                      <p className="mt-2 text-xs text-error">{errorMessage}</p>
+                      <p role="alert" className="mt-2 text-xs text-error">{errorMessage}</p>
                     )}
                   </div>
                 ) : (
@@ -288,7 +294,7 @@ export default function SupportChatWidget() {
                       </div>
                     )}
                     {errorMessage && (
-                      <p className="text-center text-xs text-error">{errorMessage}</p>
+                      <p role="alert" className="text-center text-xs text-error">{errorMessage}</p>
                     )}
                   </>
                 )}
@@ -305,13 +311,13 @@ export default function SupportChatWidget() {
                   placeholder="메시지를 입력하세요"
                   aria-label="메시지"
                   maxLength={2000}
-                  className="flex-1 px-3 py-2 border border-hairline rounded-full text-sm focus:outline-none focus:border-ink bg-canvas"
+                  className="flex-1 min-w-0 h-10 px-4 border border-hairline rounded-full text-sm focus:outline-none focus:border-ink bg-canvas"
                 />
                 <button
                   type="submit"
                   disabled={!input.trim() || sending}
-                  className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center disabled:opacity-40 hover:bg-primary-60 transition-colors flex-shrink-0"
-                  aria-label="전송"
+                  className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center disabled:opacity-40 hover:bg-primary-60 transition-colors flex-shrink-0"
+                  aria-label="메시지 보내기"
                 >
                   <Send className="w-4 h-4" />
                 </button>

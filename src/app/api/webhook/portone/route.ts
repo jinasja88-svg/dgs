@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { getPortonePayment, isAcceptedPortoneChannel, portoneMethodLabel, verifyPortoneWebhook } from '@/lib/portone';
+import { parseIntlPaymentId } from '@/lib/fulfillment';
+import { confirmIntlPayment } from '@/lib/intl-payment';
+import { sendPushToAdmins } from '@/lib/push';
 
 /**
  * 포트원 V2 웹훅 — 결제 상태 동기화의 최종 안전망.
@@ -43,6 +46,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'lookup failed' }, { status: 502 });
   }
 
+  // 국제운송비(견적) 추가 결제 — 취소·환불은 자동 처리하지 않고 관리자가 직접 확인한다
+  const intlOrderNumber = parseIntlPaymentId(paymentId);
+  if (intlOrderNumber) {
+    if (payment.status !== 'PAID') return NextResponse.json({ ok: true, skipped: true });
+    const result = await confirmIntlPayment(intlOrderNumber, payment);
+    if (!result.ok && result.status >= 500) {
+      return NextResponse.json({ error: 'update failed' }, { status: 500 });
+    }
+    return NextResponse.json(result.ok ? { ok: true } : { ok: true, flagged: result.flagged ?? 'rejected' });
+  }
+
   const supabase = createAdminClient();
   const { data: order } = await supabase
     .from('sourcing_orders')
@@ -70,7 +84,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, flagged: 'amount_mismatch' });
     }
 
-    await supabase
+    const { data: confirmed } = await supabase
       .from('sourcing_orders')
       .update({
         status: 'paid',
@@ -78,7 +92,16 @@ export async function POST(request: NextRequest) {
         payment_method: portoneMethodLabel(payment),
       })
       .eq('id', order.id)
-      .eq('status', 'pending');
+      .eq('status', 'pending')
+      .select('id')
+      .maybeSingle();
+    if (confirmed) {
+      await sendPushToAdmins({
+        title: '새 주문이 결제되었습니다',
+        body: `주문 ${paymentId} — 주문서를 내보내 발주해 주세요.`,
+        url: `/admin/sourcing-orders?q=${encodeURIComponent(paymentId)}`,
+      }).catch(() => {});
+    }
   } else if (payment.status === 'CANCELLED' && order.status === 'paid') {
     // 부분 취소(PARTIAL_CANCELLED)는 주문 전체를 취소하지 않는다 — 관리자가 직접 처리
     await supabase

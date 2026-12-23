@@ -204,6 +204,26 @@ export interface SourcingOrder {
   admin_note: string | null;
   created_at: string;
   updated_at: string;
+  payment_method?: string | null;
+  business_info?: BusinessInfo | null;
+  // 배송대행 파트너 진행 정보 (src/lib/fulfillment.ts)
+  /** '구매 진행중'·'배송중' 안의 세부 단계 */
+  fulfillment_stage?: string | null;
+  stage_history?: Array<{ step: string; at: string }> | null;
+  /** 국제 배송 방식: sea(해운) | air(항공) */
+  shipping_method?: 'sea' | 'air' | null;
+  /** 파트너(배송대행) 주문서 번호 */
+  partner_order_no?: string | null;
+  /** 중국 내 택배 트래킹 번호 */
+  cn_tracking_number?: string | null;
+  weight_kg?: number | null;
+  inspection_result?: 'ok' | 'issue' | null;
+  inspection_note?: string | null;
+  /** 국제운송·통관비 견적 (원). 입고·검수 뒤에 정해진다 */
+  intl_shipping_fee?: number | null;
+  intl_quoted_at?: string | null;
+  intl_paid_at?: string | null;
+  exported_at?: string | null;
 }
 
 export type SourcingOrderStatus =
@@ -218,10 +238,14 @@ export interface SourcingOrderItem {
   product_id: string;
   title: string;
   image: string;
+  sku_id?: string;
   sku_name?: string;
   quantity: number;
   price_cny: number;
   price_krw: number;
+  /** 1688 판매자 (공급자 실적 집계용). seller_id 는 번역 전 판매자명 */
+  seller_id?: string;
+  seller_name?: string;
 }
 
 /** B2B 결제 시 입력하는 주문자 사업자 정보 (필수) */

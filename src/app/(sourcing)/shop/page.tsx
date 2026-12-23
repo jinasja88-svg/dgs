@@ -151,7 +151,7 @@ function ShopPageInner() {
           if (wasWishlisted) {
             const res = await fetch(`/api/sourcing/wishlist?product_id=${id}`, { method: 'DELETE' });
             if (!res.ok) throw new Error('wishlist delete failed');
-            toast.success('찜 해제');
+            toast.success('찜 목록에서 뺐습니다');
           } else {
             const res = await fetch('/api/sourcing/wishlist', {
               method: 'POST',
@@ -159,18 +159,18 @@ function ShopPageInner() {
               body: JSON.stringify(payload),
             });
             if (!res.ok) throw new Error('wishlist add failed');
-            toast.success('찜 목록에 추가');
+            toast.success('찜 목록에 담았습니다');
           }
         } else {
           const local = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
           const filtered = local.filter((i: { product_id: string }) => i.product_id !== id);
           if (wasWishlisted) {
             localStorage.setItem(WISHLIST_KEY, JSON.stringify(filtered));
-            toast.success('찜 해제');
+            toast.success('찜 목록에서 뺐습니다');
           } else {
             filtered.push({ ...payload, added_at: new Date().toISOString() });
             localStorage.setItem(WISHLIST_KEY, JSON.stringify(filtered));
-            toast.success('찜 목록에 추가');
+            toast.success('찜 목록에 담았습니다');
           }
         }
       } catch {
@@ -180,7 +180,7 @@ function ShopPageInner() {
           else next.delete(id);
           return next;
         });
-        toast.error('잠시 후 다시 시도해주세요');
+        toast.error('찜 목록을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요');
       }
     },
     [isLoggedIn, wishlistSet]
@@ -357,7 +357,7 @@ function ShopPageInner() {
         setImageResults(data.data);
       }
     } catch {
-      toast.error('이미지 검색에 실패했습니다');
+      toast.error('이미지 검색에 실패했습니다. 잠시 후 다시 시도해 주세요');
     } finally {
       setIsImageSearching(false);
     }
@@ -440,22 +440,35 @@ function ShopPageInner() {
     : [];
 
   const activeFilterCount = countActiveFilters(filters);
+  // 검색어·카테고리·정렬은 두고 세부 필터만 지운다
+  const clearFilters = () =>
+    update({
+      priceMin: null,
+      priceMax: null,
+      priceCurrency: 'KRW',
+      rating: 'any',
+      repurchase: 'any',
+      shipping: [],
+      features: [],
+    });
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
       {/* Page Title */}
       {/* 모바일에서는 첫 화면에 상품이 보이도록 제목 블록을 접는다 */}
       <div className="mb-6 hidden sm:block">
-        <h1 className="text-2xl font-bold text-ink">아이템 검색</h1>
-        <p className="text-sm text-muted mt-1">1688에서 원하는 상품을 키워드, URL 또는 이미지로 검색하세요</p>
+        <h1 className="text-2xl font-bold text-ink">상품 검색</h1>
+        <p className="text-sm text-muted mt-1">1688 상품을 키워드, 상품 URL(또는 상품 ID), 이미지로 찾아보세요</p>
       </div>
-      <h1 className="sr-only sm:hidden">아이템 검색</h1>
+      <h1 className="sr-only sm:hidden">상품 검색</h1>
 
       {/* Search Section */}
       <div className="bg-canvas rounded-[var(--radius-md)] border border-hairline p-3 sm:p-5 mb-4 sm:mb-6">
         {/* Search Mode Toggle */}
         <div className="flex items-center gap-2 mb-3 sm:mb-4">
           <button
+            type="button"
+            aria-pressed={searchMode === 'keyword'}
             onClick={() => { setSearchMode('keyword'); clearImageSearch(); }}
             className={cn(
               'flex items-center gap-1.5 px-3 min-h-9 rounded-full text-xs font-medium transition-colors',
@@ -466,6 +479,8 @@ function ShopPageInner() {
             키워드 검색
           </button>
           <button
+            type="button"
+            aria-pressed={searchMode === 'image'}
             onClick={() => setSearchMode('image')}
             className={cn(
               'flex items-center gap-1.5 px-3 min-h-9 rounded-full text-xs font-medium transition-colors',
@@ -486,26 +501,27 @@ function ShopPageInner() {
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="상품명, 1688 URL 또는 상품 ID"
+                  placeholder="상품명 또는 1688 URL"
                   aria-label="상품 검색어"
                   enterKeyHint="search"
                   className="w-full pl-11 pr-4 py-3 border border-hairline rounded-[var(--radius-sm)] text-base focus:outline-none focus:border-2 focus:border-ink focus:px-[calc(2.75rem-1px)] focus:py-[11px] bg-canvas"
                 />
               </div>
-              <Button type="submit" size="lg">
+              <Button type="submit" size="lg" className="flex-shrink-0 whitespace-nowrap px-5 sm:px-6">
                 검색
               </Button>
             </form>
 
             {/* 인기 검색어 슬라이더 */}
             <div className="flex items-center gap-2 mt-3">
-              <span className="text-xs text-muted flex-shrink-0 font-medium">🔥 인기</span>
+              <span className="text-xs text-muted flex-shrink-0 font-medium">인기 검색어</span>
               <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto scrollbar-hide">
                 {visibleKeywords.map((kw) => (
                   <button
                     key={kw}
+                    type="button"
                     onClick={() => handlePopularKeywordClick(kw)}
-                    className="flex-shrink-0 px-3 min-h-8 rounded-full text-xs bg-canvas text-ink hover:border-ink transition-colors border border-hairline"
+                    className="flex-shrink-0 px-3 min-h-9 sm:min-h-8 rounded-full text-xs bg-canvas text-ink hover:border-ink transition-colors border border-hairline"
                   >
                     {kw}
                   </button>
@@ -555,7 +571,7 @@ function ShopPageInner() {
                   </button>
                 </div>
                 {isImageSearching && (
-                  <p className="text-sm text-primary-active animate-pulse-soft" role="status">이미지로 상품 검색 중...</p>
+                  <p className="text-sm text-primary-active animate-pulse-soft" role="status">비슷한 상품을 찾고 있습니다…</p>
                 )}
                 {imageSearchError && !isImageSearching && (
                   <div role="alert" className="flex flex-col items-center gap-2">
@@ -582,11 +598,11 @@ function ShopPageInner() {
               >
                 <Upload className="w-10 h-10 text-muted" />
                 <span>
-                  <span className="block text-sm font-medium text-ink">사진을 선택하거나 촬영해서 비슷한 상품 찾기</span>
-                  <span className="block text-xs text-muted mt-1">JPG, PNG · 로그인 후 이용</span>
+                  <span className="block text-sm font-medium text-ink break-keep">사진을 선택하거나 촬영해서 비슷한 상품을 찾아보세요</span>
+                  <span className="block text-xs text-muted mt-1">JPG, PNG 사진 · 로그인 후 이용할 수 있습니다</span>
                 </span>
-                <span className="inline-flex items-center min-h-9 px-4 rounded-[var(--radius-sm)] border border-ink text-sm font-medium text-ink">
-                  이미지 선택
+                <span className="inline-flex items-center min-h-11 px-5 rounded-[var(--radius-sm)] border border-ink text-sm font-medium text-ink">
+                  사진 선택
                 </span>
                 {imageSearchError && <span role="alert" className="text-sm text-error">{imageSearchError}</span>}
               </button>
@@ -613,9 +629,9 @@ function ShopPageInner() {
           <img src={similarSearchSource} alt="" className="w-12 h-12 object-cover rounded-[var(--radius-sm)] flex-shrink-0" referrerPolicy="no-referrer" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-ink">유사 상품 검색 결과</p>
-            <p className="text-xs text-muted">이 이미지와 비슷한 상품 {imageResults.length}개를 찾았습니다</p>
+            <p className="text-xs text-muted">이 이미지와 비슷한 상품 {imageResults.length.toLocaleString('ko-KR')}개를 찾았습니다</p>
           </div>
-          <button onClick={clearImageSearch} className="text-xs text-ink hover:underline flex-shrink-0">
+          <button type="button" onClick={clearImageSearch} className="min-h-11 px-2 text-sm text-ink underline underline-offset-2 flex-shrink-0">
             검색 초기화
           </button>
         </div>
@@ -625,9 +641,11 @@ function ShopPageInner() {
       {!imageResults && (
         <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1 scrollbar-hide">
           <button
+            type="button"
+            aria-pressed={!filters.category}
             onClick={() => update({ category: '' })}
             className={cn(
-              'flex-shrink-0 h-8 px-4 rounded-full text-sm font-medium whitespace-nowrap transition-colors',
+              'flex-shrink-0 h-9 sm:h-8 px-4 rounded-full text-sm font-medium whitespace-nowrap transition-colors',
               !filters.category ? 'bg-ink text-on-primary' : 'bg-canvas text-ink border border-hairline hover:border-ink'
             )}
           >
@@ -636,9 +654,11 @@ function ShopPageInner() {
           {sortedCategories.map((cat) => (
             <button
               key={cat.id}
+              type="button"
+              aria-pressed={filters.category === cat.name}
               onClick={() => update({ category: cat.name })}
               className={cn(
-                'flex-shrink-0 h-8 px-4 rounded-full text-sm font-medium whitespace-nowrap transition-colors',
+                'flex-shrink-0 h-9 sm:h-8 px-4 rounded-full text-sm font-medium whitespace-nowrap transition-colors',
                 filters.category === cat.name
                   ? 'bg-ink text-on-primary'
                   : 'bg-canvas text-ink border border-hairline hover:border-ink'
@@ -665,25 +685,28 @@ function ShopPageInner() {
         <div className="flex-1 min-w-0">
           {/* Sort + Mobile filter trigger */}
           {!imageResults && (
-            <div className="flex flex-wrap items-center gap-2 mb-6">
+            <div className="flex items-center gap-2 mb-4 sm:mb-6">
               <button
+                type="button"
                 onClick={() => setMobileFilterOpen(true)}
                 className={cn(
-                  'lg:hidden inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-sm font-medium',
+                  'lg:hidden inline-flex items-center gap-1.5 h-9 sm:h-8 px-3 rounded-full border text-sm font-medium',
                   activeFilterCount > 0 ? 'bg-ink text-on-primary border-ink' : 'bg-canvas text-ink border-hairline'
                 )}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 필터{activeFilterCount > 0 ? ` ${activeFilterCount}` : ''}
               </button>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide flex-1 min-w-0">
-                <ArrowUpDown className="w-4 h-4 text-muted flex-shrink-0" />
+              <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide flex-1 min-w-0">
+                <ArrowUpDown className="w-4 h-4 text-muted flex-shrink-0" aria-label="정렬" />
                 {SORT_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
+                    type="button"
+                    aria-pressed={filters.sort === opt.value}
                     onClick={() => update({ sort: opt.value })}
                     className={cn(
-                      'flex-shrink-0 h-8 px-3 rounded-full text-xs font-medium transition-colors',
+                      'flex-shrink-0 h-9 sm:h-8 px-3 rounded-full text-xs font-medium transition-colors',
                       filters.sort === opt.value
                         ? 'bg-ink text-on-primary'
                         : 'bg-canvas border border-hairline text-ink hover:border-ink'
@@ -726,15 +749,15 @@ function ShopPageInner() {
                     {imageResults ? (
                       <>이미지 검색 결과 <strong className="text-ink">{displayProducts.length}</strong>개</>
                     ) : (
-                      <>총 <strong className="text-ink">{totalCount}</strong>개 상품
+                      <>총 <strong className="text-ink">{totalCount.toLocaleString('ko-KR')}</strong>개 상품
                         {activeFilterCount > 0 && (
-                          <span className="ml-1 text-primary-active">(필터 적용: {displayProducts.length}개)</span>
+                          <span className="ml-1 text-primary-active">· 필터 적용 {displayProducts.length.toLocaleString('ko-KR')}개</span>
                         )}
                       </>
                     )}
                   </p>
                   {imageResults && (
-                    <button onClick={clearImageSearch} className="text-xs text-ink hover:underline">
+                    <button type="button" onClick={clearImageSearch} className="min-h-11 px-2 text-sm text-ink underline underline-offset-2">
                       검색 초기화
                     </button>
                   )}
@@ -742,12 +765,17 @@ function ShopPageInner() {
               )}
 
               {displayProducts.length === 0 ? (
-                <div className="bg-canvas rounded-[var(--radius-md)] border border-hairline py-20 text-center">
-                  <Search className="w-12 h-12 text-muted-soft mx-auto mb-4" />
+                <div className="bg-canvas rounded-[var(--radius-md)] border border-hairline py-16 px-4 text-center">
+                  <Search className="w-12 h-12 text-muted-soft mx-auto mb-4" aria-hidden="true" />
                   <p className="text-ink font-semibold mb-1">검색 결과가 없습니다</p>
                   <p className="text-sm text-muted">
-                    {activeFilterCount > 0 ? '필터를 줄여서 다시 시도해보세요' : '다른 키워드로 검색해보세요'}
+                    {activeFilterCount > 0 ? '필터를 줄여서 다시 찾아보세요' : '다른 키워드로 검색해 보세요'}
                   </p>
+                  {activeFilterCount > 0 && (
+                    <Button variant="secondary" size="sm" className="mt-5 min-h-11" onClick={clearFilters}>
+                      필터 초기화
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
@@ -770,7 +798,7 @@ function ShopPageInner() {
               {!imageResults && (
                 <div ref={sentinelRef} className="h-12 flex items-center justify-center mt-8">
                   {isFetchingNextPage && (
-                    <div className="flex gap-1.5">
+                    <div className="flex gap-1.5" role="status" aria-label="상품을 더 불러오는 중">
                       {[0, 1, 2].map((i) => (
                         <div
                           key={i}

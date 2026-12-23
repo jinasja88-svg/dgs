@@ -6,6 +6,7 @@ import { getDomesticShippingFee } from '@/lib/shipping';
 import { verifyOrderItemPrices, OrderPriceError } from '@/lib/sourcing/order-pricing';
 import { isValidProductId } from '@/lib/sourcing/product-id';
 import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE } from '@/lib/ordering';
+import { isShippingMethod } from '@/lib/fulfillment';
 import type { BusinessInfo } from '@/types';
 
 const MAX_ORDER_ITEMS = 50; // 장바구니 최대 종수와 동일
@@ -68,6 +69,7 @@ export async function POST(request: NextRequest) {
     business_info,
     terms_agreed,
     idempotency_key,
+    shipping_method,
   } = body as {
     items: Array<{ product_id: string; title: string; image: string; sku_id?: string; sku_name?: string; quantity: number; price_cny: number; price_krw: number }>;
     shipping_address: {
@@ -84,6 +86,7 @@ export async function POST(request: NextRequest) {
     business_info: Partial<BusinessInfo> | null;
     terms_agreed: { terms?: boolean; privacy?: boolean; coupang?: boolean } | null;
     idempotency_key?: string;
+    shipping_method?: string;
   };
   const idempotencyKey =
     typeof idempotency_key === 'string' && /^[\w-]{8,64}$/.test(idempotency_key) ? idempotency_key : null;
@@ -225,6 +228,7 @@ export async function POST(request: NextRequest) {
       total_krw,
       service_fee: 0,
       shipping_fee,
+      shipping_method: isShippingMethod(shipping_method) ? shipping_method : 'sea',
       shipping_address: normalizedShippingAddress,
       business_info: savedBusinessInfo,
       idempotency_key: idempotencyKey,

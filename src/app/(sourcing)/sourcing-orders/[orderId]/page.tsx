@@ -2,7 +2,7 @@
 
 import { use, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, Circle, Copy, CreditCard, Truck, Wallet, Star } from 'lucide-react';
+import { ArrowLeft, Copy, CreditCard, ExternalLink, RotateCcw, Wallet, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
@@ -11,59 +11,21 @@ import Breadcrumb from '@/components/ui/Breadcrumb';
 import Skeleton from '@/components/ui/Skeleton';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
-import { formatPrice, formatDate, getSourcingStatusLabel } from '@/lib/utils';
+import { formatPrice, formatDate } from '@/lib/utils';
 import OrderItemImage from '@/components/sourcing/OrderItemImage';
+import OrderProgress from '@/components/sourcing/OrderProgress';
+import { addToCart } from '@/lib/cart';
+import {
+  INTL_QUOTE_PAYMENT_DAYS,
+  VOLUME_SURCHARGE_FREE,
+  intlPaymentDeadline,
+  intlPaymentId,
+  isIntlPaymentDue,
+} from '@/lib/fulfillment';
 import { payForOrder, getOrderAmount, getOrderName, type PayMethod } from '@/lib/checkout-payment';
 import { createClient } from '@/lib/supabase';
-import type { SourcingOrder, SourcingOrderStatus, SourcingReview } from '@/types';
+import type { SourcingOrder, SourcingReview } from '@/types';
 import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE } from '@/lib/ordering';
-
-const STATUS_FLOW: SourcingOrderStatus[] = ['pending', 'paid', 'purchasing', 'shipping', 'delivered'];
-
-function StatusTimeline({ currentStatus }: { currentStatus: SourcingOrderStatus }) {
-  if (currentStatus === 'cancelled') {
-    return (
-      <div className="flex items-center gap-2 p-4 bg-red-50 rounded-[var(--radius-md)] text-sm text-danger">
-        <Circle className="w-5 h-5" /> 주문이 취소되었습니다.
-      </div>
-    );
-  }
-
-  const currentIndex = STATUS_FLOW.indexOf(currentStatus);
-
-  return (
-    <div className="flex items-center justify-between py-4">
-      {STATUS_FLOW.map((status, i) => (
-        <div key={status} className="flex flex-col items-center flex-1">
-          <div className="flex items-center w-full">
-            {i > 0 && (
-              <div className={`flex-1 h-0.5 ${i <= currentIndex ? 'bg-primary' : 'bg-border'}`} />
-            )}
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                i <= currentIndex ? 'bg-primary text-white' : 'bg-surface text-text-tertiary'
-              }`}
-            >
-              {i < currentIndex ? (
-                <CheckCircle2 className="w-5 h-5" />
-              ) : i === currentIndex ? (
-                <Truck className="w-4 h-4" />
-              ) : (
-                <Circle className="w-4 h-4" />
-              )}
-            </div>
-            {i < STATUS_FLOW.length - 1 && (
-              <div className={`flex-1 h-0.5 ${i < currentIndex ? 'bg-primary' : 'bg-border'}`} />
-            )}
-          </div>
-          <span className={`text-xs mt-2 ${i <= currentIndex ? 'text-primary font-medium' : 'text-text-tertiary'}`}>
-            {getSourcingStatusLabel(status)}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export default function SourcingOrderDetailPage({ params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = use(params);
@@ -175,6 +137,68 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
     }
   };
 
+  // 국제운송비(견적) 추가 결제 — 주문 접수 중단과 무관하게, 이미 진행 중인 주문은 결제할 수 있다
+  const handleIntlPay = async () => {
+    if (!order || !isIntlPaymentDue(order)) return;
+    setPaying(true);
+    try {
+      const { data } = await createClient().auth.getUser();
+      const result = await payForOrder(
+        {
+          order_number: order.order_number,
+          paymentId: intlPaymentId(order.order_number),
+          amount: order.intl_shipping_fee!,
+          orderName: `국제운송비 (${order.order_number})`.slice(0, 100),
+        },
+        {
+          payMethod,
+          source: 'intl',
+          customer: {
+            fullName: order.shipping_address?.name,
+            phoneNumber: order.shipping_address?.phone,
+            email: data.user?.email || undefined,
+          },
+        }
+      );
+      if (result.status === 'paid') {
+        router.push(`/checkout/success?orderId=${order.order_number}&confirmed=1&kind=intl`);
+        return;
+      }
+      toast.error(result.message);
+      if (result.status === 'unconfirmed') refetch();
+    } catch (e) {
+      console.error('[order] intl payment error:', e);
+      toast.error('결제 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  // 같은 상품·옵션·수량을 장바구니에 다시 담는다 (가격은 주문할 때 현재 가격으로 다시 확인된다)
+  const handleReorder = () => {
+    if (!order) return;
+    let added = 0;
+    for (const item of order.items) {
+      const result = addToCart({
+        product_id: item.product_id,
+        title: item.title,
+        image: item.image,
+        sku_id: item.sku_id,
+        sku_name: item.sku_name,
+        quantity: item.quantity,
+        price_cny: item.price_cny,
+        price_krw: item.price_krw,
+      });
+      if (result.success) added += 1;
+    }
+    if (added === 0) {
+      toast.error('장바구니가 가득 차 담지 못했습니다. 장바구니를 정리한 뒤 다시 시도해주세요.');
+      return;
+    }
+    toast.success(added < order.items.length ? `${added}개 상품을 담았습니다. 나머지는 장바구니가 가득 차 담지 못했습니다.` : '장바구니에 담았습니다.');
+    router.push('/cart');
+  };
+
   const copyTracking = async () => {
     try {
       await navigator.clipboard.writeText(order?.tracking_number || '');
@@ -212,6 +236,10 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
     );
   }
 
+  const intlDue = isIntlPaymentDue(order);
+  const intlDeadline = intlPaymentDeadline(order);
+  const hasIntlQuote = typeof order.intl_shipping_fee === 'number' && order.intl_shipping_fee > 0;
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Breadcrumb
@@ -234,20 +262,86 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
       {/* Timeline */}
       <div className="bg-white border border-border rounded-[var(--radius-lg)] p-6 mb-6">
         <h2 className="text-sm font-semibold mb-4">주문 상태</h2>
-        <StatusTimeline currentStatus={order.status} />
+        <OrderProgress order={order} />
+        {intlDue && (
+          <div className="mt-4 p-4 border border-primary/30 bg-primary-5 rounded-[var(--radius-md)]">
+            <p className="text-sm font-semibold text-text-primary">국제운송비를 결제해 주세요</p>
+            <p className="text-xs text-text-secondary mt-1 leading-relaxed">
+              중국 물류센터에서 상품의 무게·부피를 확인했습니다. 결제하시면 포장해 한국으로 출고합니다.
+            </p>
+            <dl className="mt-3 space-y-1.5 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-text-secondary">국제운송 · 통관비</dt>
+                <dd className="font-bold text-primary-active">{formatPrice(order.intl_shipping_fee!)}</dd>
+              </div>
+              {typeof order.weight_kg === 'number' && order.weight_kg > 0 && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-text-secondary">측정 무게</dt>
+                  <dd>{order.weight_kg.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}kg</dd>
+                </div>
+              )}
+              {intlDeadline && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-text-secondary">결제 기한</dt>
+                  <dd>{formatDate(intlDeadline.toISOString())}까지</dd>
+                </div>
+              )}
+            </dl>
+            <div className="grid grid-cols-2 gap-2 mt-3 mb-3">
+              {([['CARD', '카드결제', CreditCard], ['EASY_PAY', '간편결제', Wallet]] as const).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={payMethod === value}
+                  onClick={() => setPayMethod(value)}
+                  className={`flex items-center justify-center gap-1.5 min-h-11 border rounded-[var(--radius-sm)] text-sm font-medium bg-white transition-colors ${
+                    payMethod === value ? 'border-ink text-ink' : 'border-border text-text-secondary hover:border-ink'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" /> {label}
+                </button>
+              ))}
+            </div>
+            <Button className="w-full" size="lg" onClick={handleIntlPay} isLoading={paying}>
+              {formatPrice(order.intl_shipping_fee!)} 결제하기
+            </Button>
+            <p className="text-xs text-text-tertiary mt-2 leading-relaxed">
+              견적 안내 후 {INTL_QUOTE_PAYMENT_DAYS}일 안에 결제되지 않으면 물류센터 보관 기한이 끝나 상품이 폐기될 수 있습니다. 금액이 궁금하시면 결제 전에 1:1 상담으로 문의해 주세요.
+            </p>
+          </div>
+        )}
+        {order.inspection_result && (
+          <div className="mt-4 p-3 bg-surface-soft rounded-[var(--radius-md)] text-sm">
+            <span className="text-text-tertiary">검수 결과 </span>
+            <span className={`font-medium ${order.inspection_result === 'issue' ? 'text-danger' : 'text-text-primary'}`}>
+              {order.inspection_result === 'ok' ? '이상 없음' : '확인이 필요한 사항이 있습니다'}
+            </span>
+            {order.inspection_note && <p className="text-xs text-text-secondary mt-1 whitespace-pre-line leading-relaxed">{order.inspection_note}</p>}
+          </div>
+        )}
         {order.tracking_number && (
-          <div className="mt-4 p-3 bg-surface rounded-[var(--radius-md)] text-sm flex items-center justify-between gap-3">
+          <div className="mt-4 p-3 bg-surface-soft rounded-[var(--radius-md)] text-sm flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <span className="text-text-tertiary">운송장 번호 </span>
+              <span className="text-text-tertiary">국내 운송장 번호 </span>
               <span className="font-medium break-all select-all">{order.tracking_number}</span>
             </div>
-            <button
-              type="button"
-              onClick={copyTracking}
-              className="flex-shrink-0 inline-flex items-center gap-1 min-h-11 px-3 rounded-[var(--radius-sm)] border border-border text-xs font-medium text-text-primary hover:bg-white transition-colors"
-            >
-              <Copy className="w-3.5 h-3.5" /> 복사
-            </button>
+            <div className="flex-shrink-0 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={copyTracking}
+                className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[var(--radius-sm)] border border-border text-xs font-medium text-text-primary hover:bg-white transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" /> 복사
+              </button>
+              <a
+                href={`https://trace.cjlogistics.com/next/tracking.html?wblNo=${encodeURIComponent(order.tracking_number.replace(/\D/g, ''))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 min-h-11 px-3 rounded-[var(--radius-sm)] border border-border text-xs font-medium text-text-primary hover:bg-white transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> 배송 조회
+              </a>
+            </div>
           </div>
         )}
         {order.status === 'pending' && (
@@ -262,7 +356,7 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
                   aria-pressed={payMethod === value}
                   onClick={() => setPayMethod(value)}
                   className={`flex items-center justify-center gap-1.5 min-h-11 border rounded-[var(--radius-sm)] text-sm font-medium transition-colors ${
-                    payMethod === value ? 'border-ink bg-surface text-ink' : 'border-border text-text-secondary hover:border-ink'
+                    payMethod === value ? 'border-ink bg-surface-soft text-ink' : 'border-border text-text-secondary hover:border-ink'
                   }`}
                 >
                   <Icon className="w-4 h-4" /> {label}
@@ -287,7 +381,7 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
         {order.status !== 'pending' && order.status !== 'cancelled' && order.status !== 'delivered' && (
           <div className="mt-4 pt-4 border-t border-border-light">
             <p className="text-xs text-text-tertiary">
-              취소가 필요하신 경우 <a href="/contact" className="text-primary hover:underline">관리자에게 문의</a>해 주세요.
+              취소·변경이 필요하시면 <Link href="/contact" className="text-primary hover:underline">고객센터로 문의</Link>해 주세요. 판매자에게 주문이 들어간 뒤에는 취소가 어려울 수 있습니다.
             </p>
           </div>
         )}
@@ -312,6 +406,15 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
             </div>
           ))}
         </div>
+        {order.status !== 'pending' && (
+          <button
+            type="button"
+            onClick={handleReorder}
+            className="mt-4 w-full inline-flex items-center justify-center gap-1.5 min-h-11 border border-border rounded-[var(--radius-sm)] text-sm font-medium text-text-primary hover:bg-surface-soft transition-colors"
+          >
+            <RotateCcw className="w-4 h-4" aria-hidden="true" /> 같은 상품 다시 담기
+          </button>
+        )}
       </div>
 
       {/* Price Summary — service fee is rolled into product unit price (margin-included) */}
@@ -326,19 +429,30 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
             <span className="text-text-secondary">국내 배송비</span>
             <span>{formatPrice(order.shipping_fee)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-text-secondary">국제운송 · 통관비</span>
-            <span className="text-text-secondary">별도 견적</span>
-          </div>
           <div className="border-t border-border pt-2 flex justify-between font-bold text-base">
-            <span>{order.status === 'pending' ? '결제할 금액' : '결제 금액'}</span>
+            <span>{order.status === 'pending' ? '결제할 금액' : '상품 결제 금액'}</span>
             <span className="text-primary-active">
               {formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}
             </span>
           </div>
-          <p className="text-xs text-text-secondary leading-relaxed">
-            국제운송비와 통관비는 이 금액에 포함되어 있지 않으며, 무게·부피 확인 후 견적을 따로 안내드립니다.
-          </p>
+          <div className="flex justify-between pt-1">
+            <span className="text-text-secondary">국제운송 · 통관비</span>
+            {hasIntlQuote ? (
+              <span>
+                {formatPrice(order.intl_shipping_fee!)}
+                <span className={`ml-1.5 text-xs font-medium ${order.intl_paid_at ? 'text-success-60' : 'text-primary-active'}`}>
+                  {order.intl_paid_at ? '결제 완료' : '결제 대기'}
+                </span>
+              </span>
+            ) : (
+              <span className="text-text-secondary">입고 후 견적</span>
+            )}
+          </div>
+          {!hasIntlQuote && (
+            <p className="text-xs text-text-secondary leading-relaxed">
+              국제운송비와 통관비는 위 금액에 포함되어 있지 않습니다. 상품이 중국 물류센터에 입고되어 무게·부피가 확인되면 이 화면에 견적을 올려 드리고, 결제하시면 출고됩니다. {VOLUME_SURCHARGE_FREE}
+            </p>
+          )}
         </div>
       </div>
 

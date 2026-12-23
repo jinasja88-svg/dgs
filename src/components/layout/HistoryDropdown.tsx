@@ -62,7 +62,7 @@ export default function HistoryDropdown() {
 
   const handleSearchClick = (term: string) => {
     setIsOpen(false);
-    router.push(`/shop?keyword=${encodeURIComponent(term)}`);
+    router.push(`/shop?q=${encodeURIComponent(term)}`);
   };
 
   const hasHistory = recentSearches.length > 0 || recentlyViewed.length > 0;
@@ -108,7 +108,7 @@ export default function HistoryDropdown() {
                       {recentSearches.slice(0, 6).map((term) => (
                         <span
                           key={term}
-                          className="inline-flex items-center gap-0.5 pl-2 pr-1 py-0.5 bg-surface border border-border-light rounded-full text-[11px] text-text-secondary"
+                          className="inline-flex items-center gap-0.5 pl-2 pr-1 py-0.5 bg-surface-soft border border-border-light rounded-full text-[11px] text-text-secondary"
                         >
                           <button
                             onClick={() => handleSearchClick(term)}
@@ -149,7 +149,7 @@ export default function HistoryDropdown() {
                           onClick={() => setIsOpen(false)}
                           className="flex items-center gap-2 group"
                         >
-                          <div className="w-10 h-10 bg-surface border border-border-light rounded-[var(--radius-sm)] overflow-hidden flex-shrink-0">
+                          <div className="w-10 h-10 bg-surface-soft border border-border-light rounded-[var(--radius-sm)] overflow-hidden flex-shrink-0">
                             {item.image ? (
                               <img
                                 src={proxyImg(item.image)}

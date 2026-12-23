@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Bot, MessageSquare, MessagesSquare, RotateCcw } from 'lucide-react';
+import { Bot, ChevronDown, MessageSquare, MessagesSquare, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   formatDate,
@@ -49,7 +49,7 @@ export default function SupportHistoryView({ data, mode }: { data: SupportHistor
 
   return (
     <div>
-      <div role="tablist" className="flex gap-1 border-b border-border mb-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
+      <div role="tablist" aria-label="상담·문의 종류" className="flex gap-1 border-b border-border mb-5 overflow-x-auto overflow-y-hidden scrollbar-hide">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -58,7 +58,7 @@ export default function SupportHistoryView({ data, mode }: { data: SupportHistor
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
             className={cn(
-              'inline-flex items-center gap-1.5 px-3 py-2.5 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors',
+              'inline-flex items-center gap-1.5 px-3 min-h-11 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors',
               tab === t.key
                 ? 'border-primary text-text-primary font-semibold'
                 : 'border-transparent text-text-secondary hover:text-text-primary'
@@ -157,7 +157,7 @@ function InquiryHistory({ data, mode }: { data: SupportHistory; mode: 'user' | '
         const status = q.status as CSInquiryStatus;
         return (
           <details key={q.id} className="group bg-white border border-border rounded-[var(--radius-lg)] p-4">
-            <summary className="flex items-start justify-between gap-3 cursor-pointer list-none">
+            <summary className="flex items-start justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <div className="min-w-0">
                 <p className="text-xs text-text-tertiary mb-1">
                   {getCSInquiryCategoryLabel(q.category as CSInquiryCategory)}
@@ -166,15 +166,18 @@ function InquiryHistory({ data, mode }: { data: SupportHistory; mode: 'user' | '
                 <p className="font-medium text-text-primary truncate">{q.title}</p>
                 <p className="text-xs text-text-tertiary mt-1">{formatDate(q.created_at)}</p>
               </div>
-              <StatusPill
-                label={getCSInquiryStatusLabel(status)}
-                tone={status === 'answered' || status === 'closed' ? 'done' : 'progress'}
-              />
+              <span className="flex items-center gap-1.5 flex-shrink-0">
+                <StatusPill
+                  label={getCSInquiryStatusLabel(status)}
+                  tone={status === 'answered' || status === 'closed' ? 'done' : 'progress'}
+                />
+                <ChevronDown className="w-4 h-4 text-text-tertiary transition-transform group-open:rotate-180" aria-hidden="true" />
+              </span>
             </summary>
             <div className="mt-3 pt-3 border-t border-border-light space-y-3 text-sm">
               <p className="whitespace-pre-wrap break-words text-text-primary">{q.content}</p>
               {q.admin_reply ? (
-                <div className="rounded-[var(--radius-md)] bg-surface px-3 py-2">
+                <div className="rounded-[var(--radius-md)] bg-surface-soft px-3 py-2">
                   <p className="text-xs text-text-tertiary mb-1">
                     답변{q.admin_replied_at && ` · ${formatDate(q.admin_replied_at)}`}
                   </p>
@@ -184,7 +187,7 @@ function InquiryHistory({ data, mode }: { data: SupportHistory; mode: 'user' | '
                 <p className="text-xs text-text-tertiary">아직 답변이 없습니다.</p>
               )}
               {mode === 'user' && (
-                <Link href={`/mypage/inquiries/${q.id}`} className="inline-block text-xs text-text-secondary underline">
+                <Link href={`/mypage/inquiries/${q.id}`} className="inline-flex items-center min-h-9 text-xs text-text-secondary underline">
                   문의 상세 보기
                 </Link>
               )}
@@ -203,8 +206,8 @@ function ReturnHistory({ data, mode }: { data: SupportHistory; mode: 'user' | 'a
       {data.returns.map((r) => {
         const status = r.status as CSReturnStatus;
         return (
-          <details key={r.id} className="bg-white border border-border rounded-[var(--radius-lg)] p-4">
-            <summary className="flex items-start justify-between gap-3 cursor-pointer list-none">
+          <details key={r.id} className="group bg-white border border-border rounded-[var(--radius-lg)] p-4">
+            <summary className="flex items-start justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <div className="min-w-0">
                 <p className="text-xs text-text-tertiary mb-1">
                   {getCSReturnTypeLabel(r.return_type as CSReturnType)}
@@ -213,10 +216,13 @@ function ReturnHistory({ data, mode }: { data: SupportHistory; mode: 'user' | 'a
                 <p className="font-medium text-text-primary">{getCSReturnReasonLabel(r.reason as CSReturnReason)}</p>
                 <p className="text-xs text-text-tertiary mt-1">{formatDate(r.created_at)}</p>
               </div>
-              <StatusPill
-                label={getCSReturnStatusLabel(status)}
-                tone={status === 'completed' || status === 'approved' ? 'done' : status === 'rejected' ? 'muted' : 'progress'}
-              />
+              <span className="flex items-center gap-1.5 flex-shrink-0">
+                <StatusPill
+                  label={getCSReturnStatusLabel(status)}
+                  tone={status === 'completed' || status === 'approved' ? 'done' : status === 'rejected' ? 'muted' : 'progress'}
+                />
+                <ChevronDown className="w-4 h-4 text-text-tertiary transition-transform group-open:rotate-180" aria-hidden="true" />
+              </span>
             </summary>
             <div className="mt-3 pt-3 border-t border-border-light space-y-2 text-sm">
               <p className="whitespace-pre-wrap break-words text-text-primary">{r.detail}</p>
@@ -224,12 +230,12 @@ function ReturnHistory({ data, mode }: { data: SupportHistory; mode: 'user' | 'a
                 <p className="text-text-secondary">환불 금액 {r.refund_amount.toLocaleString('ko-KR')}원</p>
               )}
               {mode === 'admin' && r.admin_note && (
-                <p className="rounded-[var(--radius-md)] bg-surface px-3 py-2 text-text-secondary">
+                <p className="rounded-[var(--radius-md)] bg-surface-soft px-3 py-2 text-text-secondary">
                   관리자 메모: {r.admin_note}
                 </p>
               )}
               {mode === 'user' && (
-                <Link href={`/mypage/returns/${r.id}`} className="inline-block text-xs text-text-secondary underline">
+                <Link href={`/mypage/returns/${r.id}`} className="inline-flex items-center min-h-9 text-xs text-text-secondary underline">
                   신청 상세 보기
                 </Link>
               )}

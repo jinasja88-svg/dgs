@@ -136,7 +136,7 @@ export default function AdminSettlementPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-surface">
+              <thead className="bg-surface-soft">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">상태</th>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문 수</th>
@@ -167,7 +167,7 @@ export default function AdminSettlementPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-surface">
+              <thead className="bg-surface-soft">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문번호</th>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">상품금액</th>

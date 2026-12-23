@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { getPortonePayment, isAcceptedPortoneChannel, portoneMethodLabel } from '@/lib/portone';
+import { parseIntlPaymentId } from '@/lib/fulfillment';
+import { confirmIntlPayment } from '@/lib/intl-payment';
+import { sendPushToAdmins } from '@/lib/push';
 
 /**
  * 포트원 V2 결제 승인 확인.
@@ -25,6 +28,18 @@ export async function POST(request: NextRequest) {
   }
   if (!paymentId) {
     return NextResponse.json({ error: 'paymentId가 필요합니다.' }, { status: 400 });
+  }
+
+  // 국제운송비(견적) 추가 결제: paymentId = 주문번호-INTL
+  const intlOrderNumber = parseIntlPaymentId(paymentId);
+  if (intlOrderNumber) {
+    const intlPayment = await getPortonePayment(paymentId);
+    if (!intlPayment) {
+      return NextResponse.json({ error: '결제 정보를 확인할 수 없습니다.' }, { status: 502 });
+    }
+    const result = await confirmIntlPayment(intlOrderNumber, intlPayment, user.id);
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ success: true, status: 'intl_paid', kind: 'intl', orderNumber: result.orderNumber });
   }
 
   // 1) 주문 조회 (본인 주문만)
@@ -82,7 +97,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 4) 주문 확정
-  const { error: updateError } = await createAdminClient()
+  const { data: confirmed, error: updateError } = await createAdminClient()
     .from('sourcing_orders')
     .update({
       status: 'paid',
@@ -91,10 +106,20 @@ export async function POST(request: NextRequest) {
     })
     .eq('id', order.id)
     .eq('user_id', user.id)
-    .eq('status', 'pending'); // 동시 요청 멱등 보장
+    .eq('status', 'pending') // 동시 요청 멱등 보장
+    .select('id')
+    .maybeSingle();
 
   if (updateError) {
     return NextResponse.json({ error: '주문 상태 업데이트에 실패했습니다.' }, { status: 500 });
+  }
+  // 이 요청이 실제로 확정한 경우에만 관리자에게 알린다 (웹훅이 먼저 처리했으면 거기서 알림)
+  if (confirmed) {
+    await sendPushToAdmins({
+      title: '새 주문이 결제되었습니다',
+      body: `주문 ${order.order_number} — 주문서를 내보내 발주해 주세요.`,
+      url: `/admin/sourcing-orders?q=${encodeURIComponent(order.order_number)}`,
+    }).catch(() => {});
   }
 
   return NextResponse.json({ success: true, status: 'paid', orderNumber: order.order_number });

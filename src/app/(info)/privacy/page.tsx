@@ -5,8 +5,8 @@ export const metadata: Metadata = { title: '개인정보처리방침' };
 export default function PrivacyPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <h1 className="text-3xl font-bold text-text-primary mb-8">개인정보처리방침</h1>
-      <div className="bg-white border border-border rounded-[var(--radius-lg)] p-8 text-sm text-text-secondary leading-relaxed space-y-8">
+      <h1 className="text-2xl sm:text-3xl font-bold text-text-primary mb-8">개인정보처리방침</h1>
+      <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 sm:p-8 text-sm text-text-secondary leading-relaxed space-y-8">
         <p>
           주식회사네이처발란스(이하 &ldquo;회사&rdquo;)는 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를
           보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 하기 위하여 다음과 같이
@@ -85,10 +85,10 @@ export default function PrivacyPage() {
           <div className="mt-3 overflow-x-auto">
             <table className="w-full border-collapse border border-border text-sm">
               <thead>
-                <tr className="bg-gray-50">
-                  <th className="border border-border px-3 py-2 text-left font-medium text-text-primary">제공받는 자</th>
-                  <th className="border border-border px-3 py-2 text-left font-medium text-text-primary">제공 목적</th>
-                  <th className="border border-border px-3 py-2 text-left font-medium text-text-primary">제공 항목</th>
+                <tr className="bg-surface-strong">
+                  <th className="border border-border px-3 py-2 text-left whitespace-nowrap font-medium text-text-primary">제공받는 자</th>
+                  <th className="border border-border px-3 py-2 text-left whitespace-nowrap font-medium text-text-primary">제공 목적</th>
+                  <th className="border border-border px-3 py-2 text-left whitespace-nowrap font-medium text-text-primary">제공 항목</th>
                 </tr>
               </thead>
               <tbody>
@@ -127,9 +127,9 @@ export default function PrivacyPage() {
           <div className="mt-3 overflow-x-auto">
             <table className="w-full border-collapse border border-border text-sm">
               <thead>
-                <tr className="bg-gray-50">
-                  <th className="border border-border px-3 py-2 text-left font-medium text-text-primary">수탁자</th>
-                  <th className="border border-border px-3 py-2 text-left font-medium text-text-primary">위탁 업무 내용</th>
+                <tr className="bg-surface-strong">
+                  <th className="border border-border px-3 py-2 text-left whitespace-nowrap font-medium text-text-primary">수탁자</th>
+                  <th className="border border-border px-3 py-2 text-left whitespace-nowrap font-medium text-text-primary">위탁 업무 내용</th>
                 </tr>
               </thead>
               <tbody>
@@ -252,7 +252,7 @@ export default function PrivacyPage() {
             회사는 개인정보 처리에 관한 업무를 총괄하고, 이용자의 개인정보 관련 불만 처리 및 피해 구제
             등을 위하여 아래와 같이 개인정보 보호책임자를 지정하고 있습니다.
           </p>
-          <div className="mt-3 bg-gray-50 border border-border rounded-lg p-4">
+          <div className="mt-3 bg-surface-soft border border-border rounded-lg p-4">
             <p><strong>개인정보 보호책임자</strong></p>
             <ul className="mt-2 space-y-1">
               <li>성명: 신진아</li>

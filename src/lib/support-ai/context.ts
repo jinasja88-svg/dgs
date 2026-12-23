@@ -5,6 +5,7 @@
 import { createAdminClient } from '@/lib/supabase-admin';
 import { getSourcingStatusLabel } from '@/lib/utils';
 import { getOrderAmount } from '@/lib/checkout-payment';
+import { SHIPPING_METHODS, STAGE_INFO, intlPaymentDeadline, isFulfillmentStage, isShippingMethod } from '@/lib/fulfillment';
 import type { SourcingOrderStatus } from '@/types';
 
 const FAQ_TTL_MS = 10 * 60_000;
@@ -57,7 +58,7 @@ export async function buildCustomerContext(
   const [{ data: orders }, { data: returns }] = await Promise.all([
     admin
       .from('sourcing_orders')
-      .select('id, order_number, status, created_at, updated_at, items, total_krw, shipping_fee, service_fee, tracking_number')
+      .select('id, order_number, status, created_at, updated_at, items, total_krw, shipping_fee, service_fee, tracking_number, fulfillment_stage, shipping_method, intl_shipping_fee, intl_quoted_at, intl_paid_at, inspection_result, inspection_note')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(10),
@@ -86,7 +87,25 @@ export async function buildCustomerContext(
       lines.push(
         `  · 주문번호 ${o.order_number} | 상태: ${getSourcingStatusLabel(o.status as SourcingOrderStatus) ?? o.status}` +
           ` | 주문일 ${formatKst(o.created_at)} | 최근 변경 ${formatKst(o.updated_at)}` +
-          ` | 결제 금액 ${won(getOrderAmount(o))}` +
+          (isFulfillmentStage(o.fulfillment_stage) && STAGE_INFO[o.fulfillment_stage].status === o.status
+            ? ` | 세부 단계: ${STAGE_INFO[o.fulfillment_stage].label}`
+            : '') +
+          ` | 상품 결제 금액 ${won(getOrderAmount(o))}` +
+          (isShippingMethod(o.shipping_method) ? ` | 국제 배송: ${SHIPPING_METHODS[o.shipping_method].label}` : '') +
+          (typeof o.intl_shipping_fee === 'number' && o.intl_shipping_fee > 0
+            ? ` | 국제운송비 견적 ${won(o.intl_shipping_fee)} (${
+                o.intl_paid_at
+                  ? `결제 완료 ${formatKst(o.intl_paid_at)}`
+                  : `결제 대기${
+                      intlPaymentDeadline(o as Parameters<typeof intlPaymentDeadline>[0])
+                        ? `, 기한 ${formatKst(intlPaymentDeadline(o as Parameters<typeof intlPaymentDeadline>[0])!.toISOString())}`
+                        : ''
+                    }`
+              })`
+            : ' | 국제운송비 견적 전') +
+          (o.inspection_result
+            ? ` | 검수: ${o.inspection_result === 'ok' ? '이상 없음' : '문제 있음'}${o.inspection_note ? ` (${o.inspection_note})` : ''}`
+            : '') +
           (o.tracking_number ? ` | 송장번호 ${o.tracking_number}` : '') +
           ` | 상세 /sourcing-orders/${o.id}` +
           (items ? ` | 상품: ${items}` : '')

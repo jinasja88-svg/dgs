@@ -52,7 +52,7 @@ export default function SidebarNav() {
           )}
         >
           <BookOpen className="w-[18px] h-[18px] flex-shrink-0 text-text-tertiary" />
-          사용자 매뉴얼
+          이용안내
         </Link>
 
         <button

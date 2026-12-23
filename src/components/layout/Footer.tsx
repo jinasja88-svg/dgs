@@ -9,8 +9,9 @@ const infoLinks = [
   { label: '회사소개', href: '/about' },
   { label: '이용약관', href: '/terms' },
   { label: '개인정보처리방침', href: '/privacy' },
-  { label: '이용안내', href: '/faq' },
-  { label: '사용자 매뉴얼', href: '/guide' },
+  { label: '이용안내', href: '/guide' },
+  { label: '자주 묻는 질문', href: '/faq' },
+  { label: '공지사항', href: '/notices' },
 ];
 
 export default function Footer() {
@@ -26,12 +27,12 @@ export default function Footer() {
           <Link href="/" className="text-lg font-bold text-primary">
             주식회사네이처발란스
           </Link>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-0 sm:gap-y-1">
             {infoLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className="text-xs text-text-secondary hover:text-primary transition-colors"
+                className="inline-flex items-center min-h-9 sm:min-h-0 text-xs text-text-secondary hover:text-primary transition-colors"
               >
                 {link.label}
               </Link>
@@ -39,7 +40,7 @@ export default function Footer() {
             <button
               type="button"
               onClick={openSupportChat}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              className="inline-flex items-center gap-1 min-h-9 sm:min-h-0 text-xs font-medium text-primary-active hover:underline"
             >
               <Headphones className="w-3.5 h-3.5" />
               1:1 실시간 상담
@@ -56,7 +57,7 @@ export default function Footer() {
               상호명 주식회사네이처발란스&nbsp;&nbsp;
               대표자 신진아&nbsp;&nbsp;
               사업장 주소 58326 전라남도 나주시 교육길 13, 제이에이동 2층 210호 (빛가람동, 스마트파크 지식산업센터)<br />
-              사업자 등록번호 792-81-03202&nbsp;&nbsp;
+              사업자등록번호 792-81-03202&nbsp;&nbsp;
               통신판매업 신고번호 2024-전남나주-0193&nbsp;&nbsp;
               개인정보보호책임자 신진아
             </p>
@@ -72,7 +73,7 @@ export default function Footer() {
                 jinasja88@gmail.com
               </a>
               <br />
-              CS운영시간 평일 10:00~18:00&nbsp;&nbsp;
+              운영시간 평일 10:00~18:00&nbsp;&nbsp;
               공식 블로그&nbsp;
               <a
                 href="https://blog.naver.com/jinasja"

@@ -17,6 +17,8 @@ import { openPostcodeSearch } from '@/lib/daum-postcode';
 import { payForOrder, getOrderAmount, getOrderName, type PayableOrder } from '@/lib/checkout-payment';
 import Button from '@/components/ui/Button';
 import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE, ORDERS_PAUSED_TITLE } from '@/lib/ordering';
+import { SHIPPING_METHODS, VOLUME_SURCHARGE_FREE, type ShippingMethod } from '@/lib/fulfillment';
+import { getImportNotices } from '@/lib/sourcing/import-rules';
 import type { SourcingCartItem, BusinessInfo } from '@/types';
 
 interface SavedAddress {
@@ -62,6 +64,7 @@ export default function CheckoutPage() {
   const [business, setBusiness] = useState<BusinessInfo>(EMPTY_BUSINESS);
   const [agree, setAgree] = useState({ terms: false, privacy: false, coupang: false });
   const [payMethod, setPayMethod] = useState<'CARD' | 'EASY_PAY'>('CARD');
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('sea');
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [userEmail, setUserEmail] = useState('');
@@ -156,6 +159,14 @@ export default function CheckoutPage() {
   }, []);
 
   const subtotal = items.reduce((s, i) => s + i.price_krw * i.quantity, 0);
+  // 주문 상품 전체에 해당하는 수입 주의 안내 (같은 안내는 한 번만)
+  const importNotices = useMemo(() => {
+    const seen = new Map<string, ReturnType<typeof getImportNotices>[number]>();
+    for (const item of items) {
+      for (const notice of getImportNotices({ title: item.title })) seen.set(notice.id, notice);
+    }
+    return [...seen.values()].sort((a, b) => (a.level === b.level ? 0 : a.level === 'blocked' ? -1 : 1));
+  }, [items]);
 
   const shippingAddress = useMemo(() => {
     const sel = addresses.find((a) => a.id === selectedAddressId);
@@ -285,7 +296,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       // 1) 주문 생성 (결제 실패 후 재시도면 기존 pending 주문 재사용 — 단, 입력값을 고쳤으면 새로 만든다)
-      const fingerprint = JSON.stringify([items, submittedShippingAddress, business]);
+      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod]);
       let order = pendingOrder;
       if (order && order.fingerprint !== fingerprint) {
         // 이전 주문은 결제되지 않은 채 남으므로 취소해 둔다 (실패해도 새 주문 진행에는 영향 없음)
@@ -314,6 +325,7 @@ export default function CheckoutPage() {
               price_krw: i.price_krw,
             })),
             idempotency_key: idempotencyKey.current,
+            shipping_method: shippingMethod,
             shipping_address: submittedShippingAddress,
             save_shipping_address:
               !selectedAddress && saveManualAddress,
@@ -595,6 +607,55 @@ export default function CheckoutPage() {
             )}
           </section>
 
+          {/* 국제 배송 방식 */}
+          <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
+            <h2 className="text-sm font-semibold mb-1">국제 배송 방식</h2>
+            <p className="text-xs text-body mb-3 leading-relaxed">
+              중국 물류센터에서 한국까지 오는 방법입니다. 운송비는 입고 후 무게·부피를 확인해 견적으로 안내드립니다.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="국제 배송 방식">
+              {(Object.keys(SHIPPING_METHODS) as ShippingMethod[]).map((method) => {
+                const info = SHIPPING_METHODS[method];
+                const selected = shippingMethod === method;
+                return (
+                  <button
+                    key={method}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setShippingMethod(method)}
+                    className={`text-left min-h-11 p-3 border rounded-[var(--radius-sm)] transition-colors ${
+                      selected ? 'border-ink bg-surface-soft' : 'border-hairline hover:border-ink'
+                    }`}
+                  >
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-semibold text-ink">{info.label}</span>
+                      <span className="text-xs text-body">{info.leadTime}</span>
+                    </span>
+                    <span className="block text-xs text-body mt-1 leading-relaxed">{info.note}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-body mt-3 leading-relaxed">{VOLUME_SURCHARGE_FREE}</p>
+          </section>
+
+          {importNotices.length > 0 && (
+            <section className="bg-warning-5 border border-warning/30 rounded-[var(--radius-md)] p-5" aria-label="수입 주의 안내">
+              <h2 className="text-sm font-semibold mb-2">주문 전에 확인해 주세요</h2>
+              <ul className="space-y-2">
+                {importNotices.map((n) => (
+                  <li key={n.id} className="text-xs text-body leading-relaxed">
+                    <span className="font-semibold text-ink">{n.title}</span> — {n.body}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-body mt-2 leading-relaxed">
+                상품명을 기준으로 한 자동 안내입니다. 배송할 수 없는 상품으로 확인되면 담당자가 알려 드리고 해당 금액을 환불합니다.
+              </p>
+            </section>
+          )}
+
           {/* 사업자 정보 (필수) */}
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold mb-1">
@@ -669,7 +730,7 @@ export default function CheckoutPage() {
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
             <h2 className="text-sm font-semibold mb-3">약관 동의 <span className="text-error">*</span></h2>
 
-            <div className="bg-surface rounded-[var(--radius-sm)] p-3 mb-3 text-xs text-body leading-relaxed">
+            <div className="bg-surface-soft rounded-[var(--radius-sm)] p-3 mb-3 text-xs text-body leading-relaxed">
               <strong className="text-ink">쿠팡 로켓그로스 입고 안내</strong><br />
               소싱한 상품을 쿠팡 로켓그로스로 입고하실 경우 원산지 표시(예: Made in China), 상품/박스 바코드 부착,
               쿠팡 입고·포장·라벨 규정 준수가 필요합니다. 관련 준비 및 규정 위반에 따른 책임은 셀러(주문자)에게 있으며,
@@ -713,15 +774,15 @@ export default function CheckoutPage() {
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-muted">국제운송 · 통관비</span>
-                <span className="text-body">별도 견적</span>
+                <span className="text-muted">국제운송 · 통관비 ({SHIPPING_METHODS[shippingMethod].label})</span>
+                <span className="text-body">입고 후 견적</span>
               </div>
               <div className="border-t border-hairline pt-2.5 flex justify-between font-bold text-base">
                 <span>지금 결제할 금액</span>
                 <span className="text-primary-active">{formatPrice(total)}</span>
               </div>
               <p className="text-xs text-body leading-relaxed">
-                국제운송비와 통관비(관·부가세)는 이 금액에 포함되어 있지 않습니다. 상품 무게·부피가 확인되면 견적을 따로 안내드리고, 확인 후 추가 결제가 진행됩니다.
+                국제운송비와 통관비(관·부가세)는 이 금액에 포함되어 있지 않습니다. 상품이 중국 물류센터에 입고되어 무게·부피가 확인되면 주문 내역에 견적을 올려 드리고, 결제하시면 한국으로 출고됩니다.
               </p>
             </div>
 
@@ -734,7 +795,7 @@ export default function CheckoutPage() {
                   onClick={() => setPayMethod('CARD')}
                   className={`flex items-center justify-center gap-1.5 py-2.5 border rounded-[var(--radius-sm)] text-sm font-medium transition-colors ${
                     payMethod === 'CARD'
-                      ? 'border-ink bg-surface text-ink'
+                      ? 'border-ink bg-surface-soft text-ink'
                       : 'border-hairline text-muted hover:border-ink'
                   }`}
                 >
@@ -745,7 +806,7 @@ export default function CheckoutPage() {
                   onClick={() => setPayMethod('EASY_PAY')}
                   className={`flex items-center justify-center gap-1.5 py-2.5 border rounded-[var(--radius-sm)] text-sm font-medium transition-colors ${
                     payMethod === 'EASY_PAY'
-                      ? 'border-ink bg-surface text-ink'
+                      ? 'border-ink bg-surface-soft text-ink'
                       : 'border-hairline text-muted hover:border-ink'
                   }`}
                 >

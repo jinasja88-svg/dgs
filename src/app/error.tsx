@@ -23,9 +23,9 @@ export default function Error({
         <Button onClick={reset}>다시 시도</Button>
         <Link
           href="/shop"
-          className="inline-flex items-center justify-center px-5 py-2.5 text-[15px] font-medium bg-canvas text-ink border border-ink hover:bg-surface-soft rounded-[var(--radius-sm)]"
+          className="inline-flex items-center justify-center px-5 py-2.5 text-[15px] font-medium leading-[1.25] bg-canvas text-ink border border-ink hover:bg-surface-soft rounded-[var(--radius-sm)]"
         >
-          홈으로
+          상품 둘러보기
         </Link>
       </div>
     </div>

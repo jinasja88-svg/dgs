@@ -26,11 +26,13 @@ export default function Pagination({ currentPage, totalPages, onPageChange }: Pa
   }
 
   return (
-    <div className="flex items-center justify-center gap-1">
+    <nav aria-label="페이지 이동" className="flex items-center justify-center gap-1">
       <button
+        type="button"
+        aria-label="이전 페이지"
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
-        className="p-2 rounded-[var(--radius-sm)] hover:bg-surface disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        className="w-9 h-9 flex items-center justify-center rounded-[var(--radius-sm)] hover:bg-surface-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
       >
         <ChevronLeft className="w-4 h-4" />
       </button>
@@ -40,12 +42,14 @@ export default function Pagination({ currentPage, totalPages, onPageChange }: Pa
         ) : (
           <button
             key={page}
+            type="button"
+            aria-current={currentPage === page ? 'page' : undefined}
             onClick={() => onPageChange(page)}
             className={cn(
               'w-9 h-9 rounded-[var(--radius-sm)] text-sm font-medium transition-colors',
               currentPage === page
                 ? 'bg-primary text-white'
-                : 'hover:bg-surface text-text-secondary'
+                : 'hover:bg-surface-soft text-text-secondary'
             )}
           >
             {page}
@@ -53,12 +57,14 @@ export default function Pagination({ currentPage, totalPages, onPageChange }: Pa
         )
       )}
       <button
+        type="button"
+        aria-label="다음 페이지"
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
-        className="p-2 rounded-[var(--radius-sm)] hover:bg-surface disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        className="w-9 h-9 flex items-center justify-center rounded-[var(--radius-sm)] hover:bg-surface-soft disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
       >
         <ChevronRight className="w-4 h-4" />
       </button>
-    </div>
+    </nav>
   );
 }

@@ -101,7 +101,7 @@ export default function DetailPagePreview({
       </section>
 
       {/* ── 02. PAIN (공감) ── */}
-      <section className="px-6 py-10 bg-gray-50">
+      <section className="px-6 py-10 bg-surface-soft">
         <EditableText
           value={content.pain.intro}
           onChange={(v) => update('pain', { ...content.pain, intro: v })}
@@ -187,7 +187,7 @@ export default function DetailPagePreview({
           />
         </div>
         {/* 이미지 갤러리 */}
-        <div className="aspect-square bg-gray-50 rounded-2xl overflow-hidden mb-3">
+        <div className="aspect-square bg-surface-soft rounded-2xl overflow-hidden mb-3">
           {product.images[mainImage] ? (
             <img
               src={proxyImg(product.images[mainImage])}
@@ -224,7 +224,7 @@ export default function DetailPagePreview({
       </section>
 
       {/* ── 05. HOW IT WORKS (사용법) ── */}
-      <section className="px-6 py-10 bg-gray-50">
+      <section className="px-6 py-10 bg-surface-soft">
         <h2 className="text-lg font-bold text-text-primary text-center mb-8">이렇게 사용하세요</h2>
         <div className="space-y-4 max-w-lg mx-auto">
           {content.how_it_works.steps.map((step, i) => (
@@ -295,7 +295,7 @@ export default function DetailPagePreview({
       </section>
 
       {/* ── 07. SOCIAL PROOF (사회적 증거) ── */}
-      <section className="px-6 py-10 bg-gray-50">
+      <section className="px-6 py-10 bg-surface-soft">
         <EditableText
           value={content.social_proof.headline}
           onChange={(v) => update('social_proof', { ...content.social_proof, headline: v })}
@@ -383,7 +383,7 @@ export default function DetailPagePreview({
           <div className="border border-border-light rounded-xl overflow-hidden">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-gray-50">
+                <tr className="bg-surface-soft">
                   <th className="text-left py-3 px-4 font-medium text-text-tertiary">옵션</th>
                   <th className="text-right py-3 px-4 font-medium text-text-tertiary">가격</th>
                   <th className="text-right py-3 px-4 font-medium text-text-tertiary">재고</th>
@@ -491,7 +491,7 @@ export default function DetailPagePreview({
 
       {/* ── 11. DETAIL IMAGES (1688 상세 이미지) ── */}
       {detailHtml && (
-        <section className="px-6 py-10 bg-gray-50">
+        <section className="px-6 py-10 bg-surface-soft">
           <h2 className="text-lg font-bold text-text-primary mb-4">상품 상세 이미지</h2>
           <div
             className="detail-html-content [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg [&_img]:mb-2"
@@ -511,7 +511,7 @@ export default function DetailPagePreview({
             <div key={i} className="border border-border-light rounded-xl overflow-hidden">
               <button
                 onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50 transition-colors"
+                className="w-full flex items-center justify-between p-4 text-left hover:bg-surface-soft transition-colors"
               >
                 <span className="text-sm font-medium text-text-primary pr-4">Q. {item.question}</span>
                 {openFaq === i ? (
@@ -530,7 +530,7 @@ export default function DetailPagePreview({
                       update('faq', updated);
                     }}
                     as="p"
-                    className="text-sm text-text-secondary bg-gray-50 rounded-lg p-3"
+                    className="text-sm text-text-secondary bg-surface-soft rounded-lg p-3"
                     multiline
                   />
                 </div>

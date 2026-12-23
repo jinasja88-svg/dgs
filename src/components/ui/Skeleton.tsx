@@ -6,6 +6,6 @@ interface SkeletonProps {
 
 export default function Skeleton({ className }: SkeletonProps) {
   return (
-    <div className={cn('animate-pulse-soft bg-surface rounded-[var(--radius-md)]', className)} />
+    <div className={cn('animate-pulse-soft bg-surface-strong rounded-[var(--radius-md)]', className)} />
   );
 }

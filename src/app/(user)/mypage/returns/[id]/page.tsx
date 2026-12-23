@@ -12,7 +12,7 @@ import type { CSReturn, CSReturnStatus } from '@/types';
 
 const BREADCRUMB = [
   { label: '마이페이지', href: '/mypage' },
-  { label: '반품/교환', href: '/mypage/returns' },
+  { label: '반품·교환', href: '/mypage/returns' },
   { label: '상세' },
 ];
 
@@ -32,10 +32,16 @@ export default function ReturnDetailPage({
 }) {
   const { id } = use(params as Promise<{ id: string }>);
 
-  const { data: returnData, isLoading } = useQuery<CSReturn>({
+  const { data, isLoading } = useQuery<CSReturn | null>({
     queryKey: ['return', id],
-    queryFn: () => fetch(`/api/cs/returns/${id}`).then((r) => r.json()),
+    // 없는 신청·권한 없음({ error })은 "찾을 수 없습니다"로 보여 준다
+    queryFn: async () => {
+      const r = await fetch(`/api/cs/returns/${id}`);
+      if (!r.ok) return null;
+      return r.json();
+    },
   });
+  const returnData = data && data.id ? data : null;
 
   if (isLoading) {
     return (
@@ -53,7 +59,15 @@ export default function ReturnDetailPage({
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Breadcrumb items={BREADCRUMB} />
-        <p className="text-text-tertiary text-center py-20">신청 내역을 찾을 수 없습니다.</p>
+        <div className="text-center py-16">
+          <p className="text-text-tertiary mb-5">신청 내역을 찾을 수 없습니다.</p>
+          <Link
+            href="/mypage/returns"
+            className="inline-flex items-center justify-center min-h-11 px-5 text-sm font-medium bg-canvas text-ink border border-ink hover:bg-surface-soft rounded-[var(--radius-sm)]"
+          >
+            신청 목록으로
+          </Link>
+        </div>
       </div>
     );
   }
@@ -66,34 +80,34 @@ export default function ReturnDetailPage({
       <Breadcrumb items={BREADCRUMB} />
 
       {/* Header */}
-      <div className="flex items-center justify-between mt-6 mb-8">
-        <h1 className="text-2xl font-bold text-text-primary">
+      <div className="flex items-center justify-between gap-3 mt-6 mb-8">
+        <h1 className="text-xl sm:text-2xl font-bold text-text-primary">
           {getCSReturnTypeLabel(returnData.return_type)} 신청 상세
         </h1>
         <Badge status={returnData.status} />
       </div>
 
       {/* Status timeline */}
-      <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 mb-4">
+      <div className="bg-white border border-border rounded-[var(--radius-lg)] p-4 sm:p-5 mb-4">
         {isRejected ? (
           <div className="flex items-center gap-3 px-4 py-3 bg-danger-5 border border-danger/20 rounded-[var(--radius-md)]">
             <XCircle className="w-5 h-5 text-danger shrink-0" />
             <div>
               <p className="text-sm font-semibold text-danger">신청이 반려되었습니다</p>
               {returnData.admin_note && (
-                <p className="text-xs text-danger/80 mt-0.5">{returnData.admin_note}</p>
+                <p className="text-sm text-danger mt-0.5 whitespace-pre-wrap break-words">{returnData.admin_note}</p>
               )}
             </div>
           </div>
         ) : (
-          <div className="flex items-center">
+          <div className="flex items-center" role="list" aria-label="처리 단계">
             {TIMELINE_STEPS.map((step, index) => {
               const isCompleted = currentStepIndex > index;
               const isActive = currentStepIndex === index;
               const isLast = index === TIMELINE_STEPS.length - 1;
 
               return (
-                <div key={step.key} className="flex items-center flex-1 last:flex-none">
+                <div key={step.key} role="listitem" aria-current={isActive ? 'step' : undefined} className="flex items-center flex-1 last:flex-none">
                   <div className="flex flex-col items-center gap-1.5">
                     <div
                       className={[
@@ -102,7 +116,7 @@ export default function ReturnDetailPage({
                           ? 'bg-primary text-white'
                           : isActive
                           ? 'bg-primary text-white ring-4 ring-primary/20'
-                          : 'bg-gray-100 text-text-tertiary',
+                          : 'bg-surface-strong text-text-tertiary',
                       ].join(' ')}
                     >
                       {isCompleted ? '✓' : index + 1}
@@ -119,8 +133,8 @@ export default function ReturnDetailPage({
                   {!isLast && (
                     <div
                       className={[
-                        'flex-1 h-0.5 mx-2 mb-5 transition-colors',
-                        isCompleted ? 'bg-primary' : 'bg-gray-200',
+                        'flex-1 h-0.5 mx-1 sm:mx-2 mb-5 transition-colors',
+                        isCompleted ? 'bg-primary' : 'bg-hairline',
                       ].join(' ')}
                     />
                   )}
@@ -133,7 +147,7 @@ export default function ReturnDetailPage({
 
       {/* Info grid */}
       <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 mb-4">
-        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <dl className="grid grid-cols-3 gap-3 sm:gap-4">
           <div>
             <dt className="text-xs text-text-tertiary mb-1">신청 유형</dt>
             <dd className="text-sm font-medium text-text-primary">
@@ -158,7 +172,7 @@ export default function ReturnDetailPage({
       {/* Detail content */}
       <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 mb-4">
         <h2 className="text-sm font-semibold text-text-primary mb-3">신청 내용</h2>
-        <p className="text-sm text-text-secondary bg-surface rounded-[var(--radius-md)] px-4 py-3 whitespace-pre-wrap">
+        <p className="text-sm text-text-secondary bg-surface-soft rounded-[var(--radius-md)] px-4 py-3 whitespace-pre-wrap break-words">
           {returnData.detail}
         </p>
       </div>
@@ -178,8 +192,8 @@ export default function ReturnDetailPage({
       {/* Admin note (only show here when NOT rejected, as rejected shows it inline above) */}
       {!isRejected && returnData.admin_note && (
         <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 mb-4">
-          <h2 className="text-sm font-semibold text-text-primary mb-3">담당자 메모</h2>
-          <p className="text-sm text-text-secondary bg-surface rounded-[var(--radius-md)] px-4 py-3 whitespace-pre-wrap">
+          <h2 className="text-sm font-semibold text-text-primary mb-3">담당자 안내</h2>
+          <p className="text-sm text-text-secondary bg-surface-soft rounded-[var(--radius-md)] px-4 py-3 whitespace-pre-wrap break-words">
             {returnData.admin_note}
           </p>
         </div>
@@ -189,7 +203,7 @@ export default function ReturnDetailPage({
       <div className="mt-6">
         <Link
           href="/mypage/returns"
-          className="inline-flex items-center gap-1.5 text-sm text-text-tertiary hover:text-primary transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-11 text-sm text-text-tertiary hover:text-ink transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           목록으로 돌아가기

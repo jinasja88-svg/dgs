@@ -117,7 +117,7 @@ export default function AdminNoticesPage() {
         <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-surface">
+              <thead className="bg-surface-soft">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">제목</th>
                   <th className="px-4 py-3 text-left font-medium text-text-tertiary">고정 여부</th>
