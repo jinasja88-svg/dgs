@@ -7,6 +7,8 @@ import type { BusinessInfo, ShippingAddress, SourcingOrderItem } from '@/types';
 /**
  * 동백인터내셔널 "엑셀대량등록 > 엑셀업로드 기본양식" (BulkExcelSample_20250602.xlsx, 2025-06-04 개정)과
  * 같은 열 순서·같은 머리글로 주문서를 만든다. 파트너 사이트 구매대행 > 엑셀대량등록에 그대로 올린다.
+ * 2026-12-23 에 테스트 파일을 올려 파트너 등록 화면(BulkExcel_W1)이 28개 열을 모두 제자리에 읽는 것을 확인했다.
+ * 그 화면의 필수 항목: 묶음번호·운송방식·결제방식·수취인·휴대폰·우편번호·주소·통관구분·통관/사업자번호·통관품목 번호·상품명·색상·사이즈·수량·합계·이미지 URL·상품 URL.
  * 올리는 파일은 시트 한 장만 둔다 (확인용 정보는 내부용 CSV 에 있다).
  * 양식이 바뀌면 PARTNER_SHEET_HEADERS 와 아래 열 순서를 함께 고친다.
  */
@@ -99,11 +101,13 @@ export function buildPartnerOrderSheets(orders: PartnerSheetOrder[]): XlsxSheet[
         order.order_number,
         item.title,
         '',
-        item.sku_name,
-        '',
+        // 색상·사이즈는 파트너 등록 화면의 필수 항목이라 비워 두지 않는다 (옵션명은 색상 칸에 통째로)
+        item.sku_name || '단일 옵션',
+        'FREE',
         item.quantity,
         Math.round(item.price_cny * item.quantity * 100) / 100,
-        item.image,
+        // 이미지 URL 도 필수 항목
+        item.image || `https://detail.1688.com/offer/${item.product_id}.html`,
         `https://detail.1688.com/offer/${item.product_id}.html`,
         order.cn_tracking_number,
         '',
