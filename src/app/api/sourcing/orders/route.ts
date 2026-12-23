@@ -70,6 +70,9 @@ export async function POST(request: NextRequest) {
     terms_agreed,
     idempotency_key,
     shipping_method,
+    packing_reinforce,
+    insurance_requested,
+    request_note,
   } = body as {
     items: Array<{ product_id: string; title: string; image: string; sku_id?: string; sku_name?: string; quantity: number; price_cny: number; price_krw: number }>;
     shipping_address: {
@@ -87,6 +90,9 @@ export async function POST(request: NextRequest) {
     terms_agreed: { terms?: boolean; privacy?: boolean; coupang?: boolean } | null;
     idempotency_key?: string;
     shipping_method?: string;
+    packing_reinforce?: boolean;
+    insurance_requested?: boolean;
+    request_note?: string;
   };
   const idempotencyKey =
     typeof idempotency_key === 'string' && /^[\w-]{8,64}$/.test(idempotency_key) ? idempotency_key : null;
@@ -229,6 +235,9 @@ export async function POST(request: NextRequest) {
       service_fee: 0,
       shipping_fee,
       shipping_method: isShippingMethod(shipping_method) ? shipping_method : 'sea',
+      packing_reinforce: packing_reinforce === true,
+      insurance_requested: insurance_requested === true,
+      request_note: typeof request_note === 'string' && request_note.trim() ? request_note.trim().slice(0, 500) : null,
       shipping_address: normalizedShippingAddress,
       business_info: savedBusinessInfo,
       idempotency_key: idempotencyKey,

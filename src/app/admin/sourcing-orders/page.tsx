@@ -563,6 +563,19 @@ export default function AdminSourcingOrdersPage() {
               </div>
             </section>
 
+            {(selectedOrder.packing_reinforce || selectedOrder.insurance_requested || selectedOrder.request_note) && (
+              <section className="text-sm p-3 rounded-[var(--radius-md)] bg-surface-soft">
+                <h3 className="text-sm font-semibold text-text-primary mb-1">고객 요청</h3>
+                {(selectedOrder.packing_reinforce || selectedOrder.insurance_requested) && (
+                  <p className="text-text-secondary">
+                    {[selectedOrder.packing_reinforce && '포장 보강', selectedOrder.insurance_requested && '운송 보험'].filter(Boolean).join(' · ')}
+                    <span className="text-text-tertiary"> — 배송대행 주문서에 신청하고, 비용은 국제운송비 견적에 더해 주세요.</span>
+                  </p>
+                )}
+                {selectedOrder.request_note && <p className="text-text-secondary whitespace-pre-line break-words mt-1">{selectedOrder.request_note}</p>}
+              </section>
+            )}
+
             <hr className="border-border-light" />
 
             {/* 진행 */}

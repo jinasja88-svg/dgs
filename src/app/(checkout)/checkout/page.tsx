@@ -65,6 +65,9 @@ export default function CheckoutPage() {
   const [agree, setAgree] = useState({ terms: false, privacy: false, coupang: false });
   const [payMethod, setPayMethod] = useState<'CARD' | 'EASY_PAY'>('CARD');
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('sea');
+  const [packingReinforce, setPackingReinforce] = useState(false);
+  const [insuranceRequested, setInsuranceRequested] = useState(false);
+  const [requestNote, setRequestNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [userEmail, setUserEmail] = useState('');
@@ -297,7 +300,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       // 1) 주문 생성 (결제 실패 후 재시도면 기존 pending 주문 재사용 — 단, 입력값을 고쳤으면 새로 만든다)
-      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod]);
+      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod, packingReinforce, insuranceRequested, requestNote]);
       let order = pendingOrder;
       if (order && order.fingerprint !== fingerprint) {
         // 이전 주문은 결제되지 않은 채 남으므로 취소해 둔다 (실패해도 새 주문 진행에는 영향 없음)
@@ -327,6 +330,9 @@ export default function CheckoutPage() {
             })),
             idempotency_key: idempotencyKey.current,
             shipping_method: shippingMethod,
+            packing_reinforce: packingReinforce,
+            insurance_requested: insuranceRequested,
+            request_note: requestNote,
             shipping_address: submittedShippingAddress,
             save_shipping_address:
               !selectedAddress && saveManualAddress,
@@ -647,6 +653,62 @@ export default function CheckoutPage() {
               })}
             </div>
             <p className="text-xs text-body mt-3 leading-relaxed">{VOLUME_SURCHARGE_FREE} {LARGE_CARGO_NOTICE}</p>
+          </section>
+
+          {/* 부가 서비스 · 요청사항 */}
+          <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
+            <h2 className="text-sm font-semibold mb-1">포장 · 보험 <span className="font-normal text-muted">(선택)</span></h2>
+            <p className="text-xs text-body mb-3 leading-relaxed">
+              물류센터에서 하는 부가 서비스입니다. 비용은 국제운송비 견적에 함께 안내되며, 결제 전에 금액을 확인하실 수 있습니다.
+            </p>
+            <div className="space-y-2">
+              {[
+                {
+                  id: 'opt-packing',
+                  checked: packingReinforce,
+                  set: setPackingReinforce,
+                  label: '포장 보강',
+                  note: '깨지기 쉽거나 찌그러지기 쉬운 상품에 완충재와 보강 포장을 더합니다.',
+                },
+                {
+                  id: 'opt-insurance',
+                  checked: insuranceRequested,
+                  set: setInsuranceRequested,
+                  label: '운송 보험',
+                  note: '국제 운송 중 파손·분실에 대비한 유료 보험입니다. 파손면책 품목은 가입할 수 없습니다.',
+                },
+              ].map((opt) => (
+                <label
+                  key={opt.id}
+                  htmlFor={opt.id}
+                  className={`flex items-start gap-3 min-h-11 p-3 border rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
+                    opt.checked ? 'border-ink bg-surface-soft' : 'border-hairline hover:border-ink'
+                  }`}
+                >
+                  <input
+                    id={opt.id}
+                    type="checkbox"
+                    checked={opt.checked}
+                    onChange={(e) => opt.set(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 flex-shrink-0 accent-[var(--color-primary)]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink">{opt.label}</span>
+                    <span className="block text-xs text-body mt-0.5 leading-relaxed">{opt.note}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <label htmlFor="request-note" className="text-sm font-medium text-muted mt-4 mb-1.5 block">물류센터 요청사항</label>
+            <textarea
+              id="request-note"
+              value={requestNote}
+              onChange={(e) => setRequestNote(e.target.value)}
+              rows={2}
+              maxLength={500}
+              placeholder="예: 다른 주문과 한 상자로 묶어 주세요 / 원래 상자는 버려도 됩니다"
+              className="w-full px-3.5 py-3 border border-hairline rounded-[var(--radius-sm)] text-base text-ink bg-canvas placeholder:text-muted-soft focus:outline-none focus:border-ink resize-none"
+            />
           </section>
 
           {importNotices.length > 0 && (

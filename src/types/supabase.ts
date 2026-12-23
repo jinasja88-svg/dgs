@@ -938,15 +938,18 @@ export type Database = {
           idempotency_key: string | null
           inspection_note: string | null
           inspection_result: string | null
+          insurance_requested: boolean
           intl_paid_at: string | null
           intl_payment_key: string | null
           intl_quoted_at: string | null
           intl_shipping_fee: number | null
           items: NonNullable<Json>
           order_number: string
+          packing_reinforce: boolean
           partner_order_no: string | null
           payment_key: string | null
           payment_method: string | null
+          request_note: string | null
           service_fee: number
           shipping_address: Json | null
           shipping_fee: number
@@ -976,15 +979,18 @@ export type Database = {
           idempotency_key?: string | null
           inspection_note?: string | null
           inspection_result?: string | null
+          insurance_requested?: boolean
           intl_paid_at?: string | null
           intl_payment_key?: string | null
           intl_quoted_at?: string | null
           intl_shipping_fee?: number | null
           items?: NonNullable<Json>
           order_number: string
+          packing_reinforce?: boolean
           partner_order_no?: string | null
           payment_key?: string | null
           payment_method?: string | null
+          request_note?: string | null
           service_fee?: number
           shipping_address?: Json | null
           shipping_fee?: number
@@ -1013,15 +1019,18 @@ export type Database = {
           idempotency_key?: string | null
           inspection_note?: string | null
           inspection_result?: string | null
+          insurance_requested?: boolean
           intl_paid_at?: string | null
           intl_payment_key?: string | null
           intl_quoted_at?: string | null
           intl_shipping_fee?: number | null
           items?: NonNullable<Json>
           order_number?: string
+          packing_reinforce?: boolean
           partner_order_no?: string | null
           payment_key?: string | null
           payment_method?: string | null
+          request_note?: string | null
           service_fee?: number
           shipping_address?: Json | null
           shipping_fee?: number

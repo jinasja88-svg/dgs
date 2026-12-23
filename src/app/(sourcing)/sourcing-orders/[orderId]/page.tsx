@@ -481,6 +481,18 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
         <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-sm">
           <dt className="text-text-tertiary">주문일</dt>
           <dd>{formatDate(order.created_at)}</dd>
+          {(order.packing_reinforce || order.insurance_requested) && (
+            <>
+              <dt className="text-text-tertiary">부가 서비스</dt>
+              <dd>{[order.packing_reinforce && '포장 보강', order.insurance_requested && '운송 보험'].filter(Boolean).join(' · ')}</dd>
+            </>
+          )}
+          {order.request_note && (
+            <>
+              <dt className="text-text-tertiary">요청사항</dt>
+              <dd className="whitespace-pre-line break-words">{order.request_note}</dd>
+            </>
+          )}
           {order.shipping_address && (
             <>
               <dt className="text-text-tertiary">받는 분</dt>

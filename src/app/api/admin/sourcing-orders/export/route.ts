@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   let query = admin
     .from('sourcing_orders')
-    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, admin_note')
+    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, admin_note, packing_reinforce, insurance_requested, request_note')
     .order('created_at', { ascending: true })
     .limit(MAX_ORDERS);
   query = ids.length ? query.in('id', ids) : query.eq('status', 'paid').is('exported_at', null);
@@ -83,7 +83,11 @@ export async function POST(request: NextRequest) {
           item.image,
           item.seller_id || item.seller_name,
           [summarizeImportNotices(item.title || ''), isWarehouseAddress(address) ? '물류센터 주소: 정식 수입신고(사업자 통관) 필요' : ''].filter(Boolean).join(' / '),
-          getImportNotices({ title: item.title }).some((n) => n.id === 'fragile') ? '깨지기 쉬운 상품 — 포장 보강 요청' : '',
+          [
+            order.packing_reinforce ? '포장 보강 신청' : getImportNotices({ title: item.title }).some((n) => n.id === 'fragile') ? '깨지기 쉬운 상품 (포장 보강 권장)' : '',
+            order.insurance_requested ? '보험 가입 신청' : '',
+            order.request_note || '',
+          ].filter(Boolean).join(' / '),
         ]
           .map(cell)
           .join(',')
