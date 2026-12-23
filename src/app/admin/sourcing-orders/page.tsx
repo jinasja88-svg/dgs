@@ -46,9 +46,15 @@ interface PendingRelease {
   sourcing_orders: { order_number: string } | null;
 }
 
+/** 한국 창고(군포) 보관 주문이 창고에 들어와 있는 상태 (단계 '국내 배송' = 창고 입고) */
+function krStocked(order: SourcingOrder): boolean {
+  return !!order.stock_hold && order.stock_location === 'kr' && order.status === 'shipping' && order.fulfillment_stage === 'kr_delivery';
+}
+
 /** 관리자가 다음에 할 일 한 줄 */
 function nextAction(order: SourcingOrder): string | null {
   if (order.status === 'paid') return order.exported_at ? '1688 주문 후 단계 변경' : '주문서 내보내기';
+  if (krStocked(order)) return '보관 중 · 출고 신청 처리';
   if (order.status !== 'purchasing') return null;
   switch (order.fulfillment_stage) {
     case 'warehouse_in':
@@ -377,7 +383,7 @@ export default function AdminSourcingOrdersPage() {
               </li>
             ))}
           </ul>
-          <p className="text-xs text-text-tertiary mt-2">주문번호를 누르면 아래 목록에서 그 주문만 보입니다. 주문 창의 “물류센터 보관” 상자에서 처리합니다.</p>
+          <p className="text-xs text-text-tertiary mt-2">주문번호를 누르면 아래 목록에서 그 주문만 보입니다. 주문 창의 보관 상자에서 처리합니다.</p>
         </div>
       )}
 
@@ -439,6 +445,8 @@ export default function AdminSourcingOrdersPage() {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <p className="text-sm font-medium whitespace-nowrap">{order.order_number}</p>
                       <Badge status={order.status} />
+                      {order.stock_hold && <span className="px-1.5 py-0.5 rounded-full bg-surface-soft text-[11px] font-medium text-text-secondary">{order.stock_location === 'kr' ? '국내 보관' : '중국 보관'}</span>}
+                      {order.rocket_growth && <span className="px-1.5 py-0.5 rounded-full bg-surface-soft text-[11px] font-medium text-text-secondary">로켓</span>}
                     </div>
                     <p className="text-xs text-text-tertiary truncate mt-1">
                       {order.items[0]?.title}
@@ -452,7 +460,7 @@ export default function AdminSourcingOrdersPage() {
                 {(todo || order.customer_notice || order.status === 'purchasing' || order.status === 'shipping') && (
                   <p className="text-xs mt-3 leading-relaxed">
                     {(order.status === 'purchasing' || order.status === 'shipping') && (
-                      <span className="text-text-secondary">{getProgressLabel(order, getSourcingStatusLabel)}</span>
+                      <span className="text-text-secondary">{krStocked(order) ? '한국 창고 보관 중' : getProgressLabel(order, getSourcingStatusLabel)}</span>
                     )}
                     {todo && <span className="font-medium text-primary-active">{order.status === 'paid' ? '' : ' · '}{todo}</span>}
                     {order.customer_notice && <span className="text-text-tertiary"> · 고객 안내 등록됨</span>}
@@ -526,8 +534,8 @@ export default function AdminSourcingOrdersPage() {
                       <td className="px-3 py-3">
                         <p className="font-medium whitespace-nowrap">
                           {order.order_number}
-                          {order.stock_hold && <span className="ml-1.5 text-xs font-normal text-text-secondary">{order.stock_location === 'kr' ? '국내 보관' : '보관'}</span>}
-                          {order.rocket_growth && <span className="ml-1.5 text-xs font-normal text-text-secondary">로켓</span>}
+                          {order.stock_hold && <span className="inline-block align-middle ml-1.5 px-1.5 py-0.5 rounded-full bg-surface-soft text-[11px] font-medium text-text-secondary">{order.stock_location === 'kr' ? '국내 보관' : '중국 보관'}</span>}
+                          {order.rocket_growth && <span className="inline-block align-middle ml-1.5 px-1.5 py-0.5 rounded-full bg-surface-soft text-[11px] font-medium text-text-secondary">로켓</span>}
                         </p>
                         <p className="text-xs text-text-tertiary truncate max-w-[200px]">
                           {order.items[0]?.title}
@@ -538,7 +546,7 @@ export default function AdminSourcingOrdersPage() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge status={order.status} />
                           {(order.status === 'purchasing' || order.status === 'shipping') && (
-                            <span className="text-xs text-text-secondary">{getProgressLabel(order, getSourcingStatusLabel)}</span>
+                            <span className="text-xs text-text-secondary">{krStocked(order) ? '한국 창고 보관 중' : getProgressLabel(order, getSourcingStatusLabel)}</span>
                           )}
                         </div>
                         {todo && <p className="text-xs font-medium text-primary-active mt-1 whitespace-nowrap">{todo}</p>}

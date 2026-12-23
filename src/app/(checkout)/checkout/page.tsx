@@ -765,7 +765,7 @@ export default function CheckoutPage() {
 
           {/* 물류센터 보관 후 나눠 받기 */}
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
-            <h2 className="text-sm font-semibold mb-1">물류센터 보관 후 나눠 받기 <span className="font-normal text-muted">(선택)</span></h2>
+            <h2 className="text-sm font-semibold mb-1">창고 보관 · 나눠 받기 <span className="font-normal text-muted">(선택)</span></h2>
             <p className="text-xs text-body mb-3 leading-relaxed">
               한 번에 많이 주문해 두고, 창고에 보관하면서 필요한 수량만큼 여러 번에 나눠 받을 수 있습니다.
             </p>
@@ -1034,7 +1034,7 @@ export default function CheckoutPage() {
               )}
               <div className="flex justify-between">
                 <span className="text-muted">국제운송 · 통관비 ({SHIPPING_METHODS[shippingMethod].label})</span>
-                <span className="text-body">입고 후 견적</span>
+                <span className="text-body">{stockHold && stockLocation === 'cn' ? '출고 신청마다 견적' : '입고 후 견적'}</span>
               </div>
               <div className="border-t border-hairline pt-2.5 flex justify-between font-bold text-base">
                 <span>지금 결제할 금액</span>
