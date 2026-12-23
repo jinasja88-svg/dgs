@@ -3,7 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { isAdmin } from '@/lib/auth';
 import { SHIPPING_METHODS, isShippingMethod, isWarehouseAddress } from '@/lib/fulfillment';
-import { summarizeImportNotices } from '@/lib/sourcing/import-rules';
+import { getImportNotices, summarizeImportNotices } from '@/lib/sourcing/import-rules';
 import type { BusinessInfo, ShippingAddress, SourcingOrderItem } from '@/types';
 
 const MAX_ORDERS = 200;
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
           item.image,
           item.seller_id || item.seller_name,
           [summarizeImportNotices(item.title || ''), isWarehouseAddress(address) ? '물류센터 주소: 정식 수입신고(사업자 통관) 필요' : ''].filter(Boolean).join(' / '),
-          '',
+          getImportNotices({ title: item.title }).some((n) => n.id === 'fragile') ? '깨지기 쉬운 상품 — 포장 보강 요청' : '',
         ]
           .map(cell)
           .join(',')

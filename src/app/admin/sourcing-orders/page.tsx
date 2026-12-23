@@ -9,6 +9,7 @@ import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import { formatPrice, formatDate, formatDateShort, getSourcingStatusLabel } from '@/lib/utils';
+import { formatRateLines, parseRateLines, quoteIntlShipping, type IntlRate } from '@/lib/intl-rates';
 import {
   CUSTOMER_NOTICE_TEMPLATES,
   DOMESTIC_CARRIERS,
@@ -73,6 +74,12 @@ export default function AdminSourcingOrdersPage() {
   const [adminNote, setAdminNote] = useState('');
   const [customerNotice, setCustomerNotice] = useState('');
   const [carrier, setCarrier] = useState<DomesticCarrier>('cj');
+  // 국제운송비 요율표 (배송대행사 요금을 옮겨 적은 것) 와 상자 크기 — 견적 자동 계산용
+  const [rates, setRates] = useState<IntlRate[]>([]);
+  const [dims, setDims] = useState({ width: '', depth: '', height: '' });
+  const [ratesOpen, setRatesOpen] = useState(false);
+  const [rateText, setRateText] = useState({ sea: '', air: '' });
+  const [savingRates, setSavingRates] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
   const loadOrders = useCallback(async () => {
@@ -91,6 +98,49 @@ export default function AdminSourcingOrdersPage() {
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
+
+  const loadRates = useCallback(async () => {
+    const res = await fetch('/api/admin/shipping-rates').catch(() => null);
+    if (!res?.ok) return;
+    const data = await res.json().catch(() => ({}));
+    setRates(Array.isArray(data.rates) ? data.rates.map((r: IntlRate) => ({ ...r, max_weight_kg: Number(r.max_weight_kg) })) : []);
+  }, []);
+
+  useEffect(() => {
+    loadRates();
+  }, [loadRates]);
+
+  const openRates = () => {
+    setRateText({ sea: formatRateLines(rates, 'sea'), air: formatRateLines(rates, 'air') });
+    setRatesOpen(true);
+  };
+
+  const saveRates = async () => {
+    const parsed = (['sea', 'air'] as const).map((method) => ({ method, ...parseRateLines(rateText[method], method) }));
+    const bad = parsed.find((p) => p.badLines.length);
+    if (bad) {
+      toast.error(`${SHIPPING_METHODS[bad.method].label} ${bad.badLines[0]}번째 줄을 읽지 못했습니다. "무게, 금액" 형식으로 적어 주세요.`);
+      return;
+    }
+    setSavingRates(true);
+    const results = await Promise.all(
+      parsed.map((p) =>
+        fetch('/api/admin/shipping-rates', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ method: p.method, rates: p.rates }),
+        }).catch(() => null)
+      )
+    );
+    setSavingRates(false);
+    if (results.some((r) => !r || !r.ok)) {
+      toast.error('요율표를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
+      return;
+    }
+    toast.success('요율표를 저장했습니다.');
+    setRatesOpen(false);
+    loadRates();
+  };
 
   // 이용 현황(/admin/activity/orders)이나 푸시 알림에서 주문번호로 들어오면 그 주문만 보이게
   useEffect(() => {
@@ -112,6 +162,7 @@ export default function AdminSourcingOrdersPage() {
     setAdminNote(order.admin_note || '');
     setCustomerNotice(order.customer_notice || '');
     setCarrier(getDomesticCarrier(order.domestic_carrier));
+    setDims({ width: '', depth: '', height: '' });
   };
 
   const handleUpdate = async () => {
@@ -207,15 +258,24 @@ export default function AdminSourcingOrdersPage() {
     ? selectedOrder.items.flatMap((item) => getImportNotices({ title: item.title }).map((n) => ({ ...n, item: item.title })))
     : [];
   const intlLocked = !!selectedOrder?.intl_paid_at;
+  const quote = quoteIntlShipping(rates, shippingMethod, Number(weightKg), {
+    width: Number(dims.width),
+    depth: Number(dims.depth),
+    height: Number(dims.height),
+  });
+  const hasRates = rates.some((r) => r.method === shippingMethod);
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3 mb-2">
         <h1 className="text-2xl font-bold text-text-primary">소싱 주문 관리</h1>
+        <div className="flex flex-wrap gap-2">
+        <Button onClick={openRates} variant="tertiary">국제운송비 요율표</Button>
         <Button onClick={handleExport} isLoading={isExporting} disabled={!checked.size && !notExportedCount} variant="secondary">
           <Download className="w-4 h-4 mr-1.5" aria-hidden="true" />
           {checked.size ? `선택한 ${checked.size}건 주문서 내보내기` : `새 주문서 내보내기 (${notExportedCount}건)`}
         </Button>
+        </div>
       </div>
       <p className="text-sm text-text-tertiary mb-5 leading-relaxed">
         결제 완료 주문을 주문서(엑셀)로 내려받아 배송대행사에 전달하고, 진행 상황에 맞춰 단계를 바꿔 주세요. 단계를 바꾸면 고객 앱으로 알림이 갑니다.
@@ -576,6 +636,40 @@ export default function AdminSourcingOrdersPage() {
               />
             </div>
 
+            {/* 요율표로 견적 계산 */}
+            {!intlLocked && (
+              <div className="p-3 rounded-[var(--radius-md)] bg-surface-soft">
+                <p className="text-sm font-medium text-muted mb-2">상자 크기 (cm) — 부피 무게 계산용, 저장되지 않습니다</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['width', 'depth', 'height'] as const).map((key) => (
+                    <input
+                      key={key}
+                      value={dims[key]}
+                      onChange={(e) => setDims((d) => ({ ...d, [key]: e.target.value.replace(/[^\d.]/g, '') }))}
+                      inputMode="decimal"
+                      placeholder={{ width: '가로', depth: '세로', height: '높이' }[key]}
+                      aria-label={{ width: '가로 cm', depth: '세로 cm', height: '높이 cm' }[key]}
+                      className={FIELD_CLASS}
+                    />
+                  ))}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary leading-relaxed">
+                  <p className="min-w-0">
+                    {!hasRates
+                      ? `${SHIPPING_METHODS[shippingMethod].label} 요율표가 비어 있습니다. 위쪽 "국제운송비 요율표"에 배송대행사 요금을 넣으면 무게로 자동 계산됩니다.`
+                      : !quote
+                        ? '측정 무게를 넣으면 요율표로 금액을 계산합니다.'
+                        : quote.fee === null
+                          ? `적용 무게 ${quote.chargeableKg}kg — 요율표 범위를 벗어납니다. 배송대행사 견적을 직접 입력해 주세요.`
+                          : `적용 무게 ${quote.chargeableKg}kg${quote.volumeApplied ? ` (부피 무게 ${quote.volumeKg}kg 적용)` : ''} → 요율표 금액 ${formatPrice(quote.fee)}`}
+                  </p>
+                  {quote && quote.fee !== null && (
+                    <Button size="sm" variant="secondary" onClick={() => setIntlFee(String(quote.fee))}>이 금액 넣기</Button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* 국제운송비 견적 */}
             <div>
               <Input
@@ -666,6 +760,7 @@ export default function AdminSourcingOrdersPage() {
             <ul className="text-xs text-text-tertiary leading-relaxed p-3 rounded-[var(--radius-md)] bg-surface-soft space-y-1.5 list-disc pl-7">
               <li>물류센터 보관 기한(지나면 자동 폐기): 미결제·출고 보류 {PARTNER_STORAGE_DAYS.unpaid}일 · 오류 입고 {PARTNER_STORAGE_DAYS.wrongArrival}일 · 재고 등록 {PARTNER_STORAGE_DAYS.stocked}일.</li>
               <li>국내 운송장은 대형·여러 상자일 때 출고 뒤 한 번 바뀔 수 있습니다. 번호를 고쳐 저장하면 고객에게 알림이 갑니다.</li>
+              <li>파손·분실 보상: 배송대행사는 유료 보험에 든 건, 또는 포장 보강 같은 부가 서비스를 쓰고도 파손·분실된 건만 운송사에 보상을 청구해 줍니다(파손면책 품목 제외). 깨지기 쉬운 상품은 주문서 요청사항에 보험·포장 보강을 적어 주세요.</li>
               <li>배송대행사 출고 기준: 한국 시각 09:30 전에 배송대행사 결제가 끝나면 당일 오전, 그 뒤면 다음 날 오전 출고. 출고된 뒤에는 보류할 수 없습니다.</li>
             </ul>
 
@@ -675,6 +770,38 @@ export default function AdminSourcingOrdersPage() {
             </div>
           </div>
         )}
+      </Modal>
+      <Modal isOpen={ratesOpen} onClose={() => setRatesOpen(false)} title="국제운송비 요율표" size="lg">
+        <div className="space-y-4">
+          <p className="text-sm text-text-secondary leading-relaxed">
+            배송대행사 요금표를 한 줄에 하나씩 “무게(kg), 금액(원)” 으로 옮겨 적어 주세요. 각 줄은 “이 무게까지 얼마”라는 뜻입니다.
+            여기에 통관비 등 고객에게 함께 청구할 금액을 더해 적어도 됩니다. 고객에게는 표가 보이지 않고, 주문별 견적 금액만 보입니다.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {(['sea', 'air'] as const).map((method) => (
+              <div key={method}>
+                <label htmlFor={`rates-${method}`} className="text-sm font-medium text-muted mb-1.5 block">
+                  {SHIPPING_METHODS[method].label}
+                </label>
+                <textarea
+                  id={`rates-${method}`}
+                  value={rateText[method]}
+                  onChange={(e) => setRateText((t) => ({ ...t, [method]: e.target.value }))}
+                  rows={10}
+                  placeholder={'0.5, 6500\n1, 7500\n2, 9500'}
+                  className={`${FIELD_CLASS} resize-y font-mono`}
+                />
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-text-tertiary leading-relaxed">
+            부피 무게는 가로×세로×높이(cm)÷6000으로 계산하며, 4kg 미만이고 세 변의 합이 80cm 이내인 상자에는 적용하지 않습니다.
+          </p>
+          <div className="flex gap-3 justify-end">
+            <Button variant="tertiary" onClick={() => setRatesOpen(false)}>닫기</Button>
+            <Button onClick={saveRates} isLoading={savingRates}>저장</Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

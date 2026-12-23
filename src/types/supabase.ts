@@ -522,6 +522,31 @@ export type Database = {
         }
         Relationships: []
       }
+      intl_shipping_rates: {
+        Row: {
+          fee_krw: number
+          id: number
+          max_weight_kg: number
+          method: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          fee_krw: number
+          id?: never
+          max_weight_kg: number
+          method: string
+          updated_at?: string
+        }
+        Update: {
+          fee_krw?: number
+          id?: never
+          max_weight_kg?: number
+          method?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notices: {
         Row: {
           content: string
