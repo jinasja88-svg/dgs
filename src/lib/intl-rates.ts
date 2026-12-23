@@ -18,6 +18,9 @@ export interface Dimensions {
   height: number;
 }
 
+/** 파트너 구매비용안내: 일반 구매대행은 구매 금액의 5% 를 배송비 견적에 더해 청구한다 (관리자 화면 전용 — 고객에게 노출하지 않는다) */
+export const PARTNER_PURCHASE_FEE_RATE = 0.05;
+
 /** 파트너 통관수수료 안내: 사업자통관 수수료 (전자상거래 물류 기준, LCL 은 33,000원). 모든 주문이 사업자 통관이다 */
 export const BUSINESS_CUSTOMS_FEE = 22000;
 
