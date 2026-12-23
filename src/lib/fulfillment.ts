@@ -120,7 +120,8 @@ export function isShippingMethod(value: unknown): value is ShippingMethod {
 export const INTL_QUOTE_PAYMENT_DAYS = 30;
 
 /** 부피 무게 할증이 붙지 않는 기준 (파트너 안내) */
-export const VOLUME_SURCHARGE_FREE = '무게 4kg 미만이고 세 변의 합이 80cm 이내인 상자는 부피 할증이 없습니다.';
+/** 파트너 할증료 표: 해운 무게 할증은 4kg 초과부터, 부피 할증은 세 변의 합 80cm 초과부터 (항공은 2kg부터 무게 할증) */
+export const VOLUME_SURCHARGE_FREE = '해운 기준으로 무게 4kg 이하이고 세 변의 합이 80cm 이내인 상자는 무게·부피 할증이 없습니다.';
 
 /** 파트너 물류센터 보관 기한(일). 지나면 자동 폐기된다 — 관리자 화면 참고용 */
 export const PARTNER_STORAGE_DAYS = { unpaid: 30, wrongArrival: 60, stocked: 180 } as const;

@@ -1,8 +1,9 @@
 /**
  * 국제운송비 요율표와 견적 계산.
  *
- * 요율은 배송대행 파트너의 요금표(회원 전용 페이지)를 관리자가 그대로 옮겨 적은 것이다:
+ * 요율은 배송대행 파트너(동백인터내셔널) 요금표를 옮긴 것이다 (회원 전용 "배송비용안내", 부가세 포함 금액):
  * 배송 방식별로 "이 무게(kg)까지 얼마" 구간을 쌓는다. 표가 비어 있으면 자동 계산은 하지 않는다.
+ * 부피는 무게로 환산하지 않고, 파트너의 할증료 표(무게 구간·세 변의 합 구간)를 그대로 더한다.
  */
 
 export interface IntlRate {
@@ -11,42 +12,77 @@ export interface IntlRate {
   fee_krw: number;
 }
 
-/** 부피 무게 = 가로×세로×높이(cm) ÷ 6000 (국제 운송의 일반 기준. 파트너 기준이 다르면 이 값을 고친다) */
-export const VOLUME_DIVISOR = 6000;
-
 export interface Dimensions {
   width: number;
   depth: number;
   height: number;
 }
 
+type Band = readonly [limit: number, fee: number];
+
+/** 해운 무게 할증: "초과 ~ 이하" 구간. [이 무게 이하, 추가 금액] — 4kg 이하는 없음, 25kg 초과는 표 밖 */
+const SEA_WEIGHT_SURCHARGE: readonly Band[] = [[4, 0], [5, 500], [10, 1000], [15, 2400], [20, 3000], [25, 10000]];
+
+/** 해운·항공 공통 부피 할증: 세 변의 합(cm) "초과 ~ 이하" 구간 — 80cm 이하는 없음, 230cm 초과는 표 밖 */
+const SIZE_SURCHARGE: readonly Band[] = [[80, 0], [100, 500], [120, 1000], [140, 2400], [160, 3000], [190, 12000], [230, 16000]];
+
+/** 항공 무게 할증: "이상 ~ 미만" 구간. [이 무게 미만, 추가 금액] — 2kg 미만은 없음, 100kg 이상은 표 밖 */
+const AIR_WEIGHT_SURCHARGE: readonly Band[] = (() => {
+  const bands: Band[] = [[2, 0]];
+  for (let kg = 3; kg <= 15; kg++) bands.push([kg, (kg - 2) * 500]); // 2~3kg 500 … 14~15kg 6,500
+  bands.push([19, 7000]);
+  for (let kg = 21; kg <= 35; kg += 2) bands.push([kg, 9000 + (kg - 21) * 1000]); // 19~21kg 9,000 … 33~35kg 23,000
+  for (let kg = 40; kg <= 100; kg += 5) bands.push([kg, 25000 + ((kg - 40) / 5) * 2000]); // 35~40kg 25,000 … 95~100kg 49,000
+  return bands;
+})();
+
+/** 표를 벗어나면 null (파트너 표: "표기된 무게·사이즈 이상은 할증료가 발생하지 않습니다" — 화물 택배 착불 대상) */
+function lookup(bands: readonly Band[], value: number, inclusive: boolean): number | null {
+  for (const [limit, fee] of bands) {
+    if (inclusive ? value <= limit : value < limit) return fee;
+  }
+  return null;
+}
+
 export interface QuoteResult {
-  /** 요금을 매기는 무게 (실제 무게와 부피 무게 중 큰 쪽) */
-  chargeableKg: number;
-  volumeKg: number | null;
-  /** 부피 할증이 붙었는지 */
-  volumeApplied: boolean;
-  /** 요율표에서 찾은 금액. 표를 벗어나면 null */
+  /** 요율표 기본 운송비. 표를 벗어나면 null */
+  baseFee: number | null;
+  /** 무게 할증 (없으면 0) */
+  weightSurcharge: number;
+  /** 부피(세 변의 합) 할증 (크기를 넣지 않았거나 없으면 0) */
+  sizeSurcharge: number;
+  /** 세 변의 합 (cm). 크기를 넣지 않았으면 null */
+  sideSum: number | null;
+  /** 무게나 크기가 할증료 표를 벗어남 — 경동·대신 화물 택배(착불) 대상일 수 있다 */
+  oversize: boolean;
+  /** 기본 운송비 + 할증. 요율표를 벗어나면 null */
   fee: number | null;
 }
 
-/** 파트너 기준: 4kg 미만이고 세 변의 합이 80cm 이내면 부피 무게를 적용하지 않는다 */
-export function calcChargeableWeight(actualKg: number, dims?: Dimensions | null): Pick<QuoteResult, 'chargeableKg' | 'volumeKg' | 'volumeApplied'> {
-  if (!dims || !(dims.width > 0 && dims.depth > 0 && dims.height > 0)) {
-    return { chargeableKg: actualKg, volumeKg: null, volumeApplied: false };
-  }
-  const volumeKg = Math.round(((dims.width * dims.depth * dims.height) / VOLUME_DIVISOR) * 100) / 100;
-  const exempt = actualKg < 4 && dims.width + dims.depth + dims.height <= 80;
-  const volumeApplied = !exempt && volumeKg > actualKg;
-  return { chargeableKg: volumeApplied ? volumeKg : actualKg, volumeKg, volumeApplied };
+export function calcSurcharges(method: 'sea' | 'air', actualKg: number, dims?: Dimensions | null): Pick<QuoteResult, 'weightSurcharge' | 'sizeSurcharge' | 'sideSum' | 'oversize'> {
+  const weight = method === 'air' ? lookup(AIR_WEIGHT_SURCHARGE, actualKg, false) : lookup(SEA_WEIGHT_SURCHARGE, actualKg, true);
+  const hasDims = !!dims && dims.width > 0 && dims.depth > 0 && dims.height > 0;
+  const sideSum = hasDims ? Math.round((dims.width + dims.depth + dims.height) * 10) / 10 : null;
+  const size = sideSum === null ? 0 : lookup(SIZE_SURCHARGE, sideSum, true);
+  return {
+    weightSurcharge: weight ?? 0,
+    sizeSurcharge: size ?? 0,
+    sideSum,
+    oversize: weight === null || size === null,
+  };
 }
 
 export function quoteIntlShipping(rates: IntlRate[], method: 'sea' | 'air', actualKg: number, dims?: Dimensions | null): QuoteResult | null {
   if (!(actualKg > 0)) return null;
-  const weight = calcChargeableWeight(actualKg, dims);
   const tiers = rates.filter((r) => r.method === method).sort((a, b) => a.max_weight_kg - b.max_weight_kg);
-  const tier = tiers.find((t) => weight.chargeableKg <= t.max_weight_kg);
-  return { ...weight, fee: tier ? tier.fee_krw : null };
+  const tier = tiers.find((t) => actualKg <= t.max_weight_kg);
+  const surcharges = calcSurcharges(method, actualKg, dims);
+  const baseFee = tier ? tier.fee_krw : null;
+  return {
+    ...surcharges,
+    baseFee,
+    fee: baseFee === null ? null : baseFee + surcharges.weightSurcharge + surcharges.sizeSurcharge,
+  };
 }
 
 /** "0.5, 6500" 같은 줄들을 요율 구간으로 읽는다. 읽지 못한 줄 번호를 함께 돌려준다 */

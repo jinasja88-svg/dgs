@@ -4,6 +4,9 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { isAdmin } from '@/lib/auth';
 import { SHIPPING_METHODS, isShippingMethod, isWarehouseAddress } from '@/lib/fulfillment';
 import { getImportNotices, summarizeImportNotices } from '@/lib/sourcing/import-rules';
+import { guessCustomsItem } from '@/lib/partner/customs-items';
+import { buildPartnerOrderSheets } from '@/lib/partner/order-sheet';
+import { buildXlsx } from '@/lib/xlsx-lite';
 import type { BusinessInfo, ShippingAddress, SourcingOrderItem } from '@/types';
 
 const MAX_ORDERS = 200;
@@ -13,6 +16,7 @@ const HEADERS = [
   '주문번호', '주문일', '배송방식', '수취인', '연락처', '우편번호', '주소', '상세주소',
   '사업자 상호', '사업자등록번호', '대표자',
   '상품명', '옵션', '수량', '단가(위안)', '금액(위안)', '상품 URL', '이미지 URL', '판매자', '통관 주의', '요청사항',
+  '추정 통관품목 번호', '추정 통관품목명', 'HS 코드',
 ];
 
 /** CSV 셀: 따옴표 이스케이프 + 엑셀 수식 주입 방지 (=, +, -, @ 로 시작하는 값) */
@@ -23,8 +27,9 @@ function cell(value: unknown): string {
 }
 
 /**
- * 배송대행 파트너(동백인터내셔널)에게 보낼 주문서 엑셀(CSV).
- * 파트너와 API 연동이 없어 엑셀 파일·카카오톡·이메일로 주문서를 전달한다.
+ * 배송대행 파트너(동백인터내셔널)에게 보낼 주문서.
+ * 파트너와 API 연동이 없어 파트너 사이트의 엑셀대량등록(구매대행)에 파일을 올린다.
+ * body.format: 'partner'(기본) = 파트너 대량등록 양식 그대로인 .xlsx, 'csv' = 내부 확인용 CSV(통관 주의·추정 통관품목 포함, 내보냄 표시 안 함).
  * body.ids 가 없으면 아직 내보내지 않은 '결제 완료' 주문 전부. 내보낸 주문에는 exported_at 을 찍는다.
  */
 export async function POST(request: NextRequest) {
@@ -41,7 +46,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   let query = admin
     .from('sourcing_orders')
-    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, admin_note, packing_reinforce, insurance_requested, request_note')
+    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, cn_tracking_number, packing_reinforce, insurance_requested, request_note')
     .order('created_at', { ascending: true })
     .limit(MAX_ORDERS);
   query = ids.length ? query.in('id', ids) : query.eq('status', 'paid').is('exported_at', null);
@@ -54,6 +59,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: '내보낼 주문이 없습니다. (결제 완료 주문만 내보낼 수 있습니다)' }, { status: 404 });
   }
 
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+
+  if (body?.format !== 'csv') {
+    const file = buildXlsx(
+      buildPartnerOrderSheets(exportable.map((o) => ({ ...o, items: (o.items ?? []) as SourcingOrderItem[] })))
+    );
+    await admin
+      .from('sourcing_orders')
+      .update({ exported_at: new Date().toISOString() })
+      .in('id', exportable.map((o) => o.id));
+    return new NextResponse(new Uint8Array(file), {
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="ddalkkak-dongbag-${today}.xlsx"`,
+        'X-Exported-Orders': String(exportable.length),
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   const rows: string[] = [HEADERS.map(cell).join(',')];
   for (const order of exportable) {
     const address = (order.shipping_address ?? {}) as Partial<ShippingAddress>;
@@ -61,6 +86,7 @@ export async function POST(request: NextRequest) {
     const method = isShippingMethod(order.shipping_method) ? SHIPPING_METHODS[order.shipping_method].label : '해운';
     const orderedAt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(order.created_at));
     for (const item of (order.items ?? []) as SourcingOrderItem[]) {
+      const customs = guessCustomsItem(item.title || '');
       rows.push(
         [
           order.order_number,
@@ -88,6 +114,9 @@ export async function POST(request: NextRequest) {
             order.insurance_requested ? '보험 가입 신청' : '',
             order.request_note || '',
           ].filter(Boolean).join(' / '),
+          customs?.code,
+          customs?.name,
+          customs?.hs,
         ]
           .map(cell)
           .join(',')
@@ -95,17 +124,11 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  await admin
-    .from('sourcing_orders')
-    .update({ exported_at: new Date().toISOString() })
-    .in('id', exportable.map((o) => o.id));
-
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
   // BOM: 엑셀이 UTF-8 한글을 바로 읽도록
   return new NextResponse(`\uFEFF${rows.join('\r\n')}\r\n`, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="ddalkkak-orders-${today}.csv"`,
+      'Content-Disposition': `attachment; filename="ddalkkak-orders-check-${today}.csv"`,
       'X-Exported-Orders': String(exportable.length),
       'Cache-Control': 'no-store',
     },

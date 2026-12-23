@@ -213,14 +213,14 @@ export default function AdminSourcingOrdersPage() {
   const quoteNeededCount = orders.filter((o) => o.status === 'purchasing' && o.fulfillment_stage === 'warehouse_in').length;
   const quoteWaitingCount = orders.filter((o) => isIntlPaymentDue(o)).length;
 
-  // 배송대행 파트너에게 보낼 주문서(엑셀에서 열리는 CSV). 선택이 없으면 아직 내보내지 않은 결제 완료 주문 전부.
-  const handleExport = async () => {
+  // 배송대행 파트너의 엑셀대량등록 양식(.xlsx) 또는 내부 확인용 CSV. 선택이 없으면 아직 내보내지 않은 결제 완료 주문 전부.
+  const handleExport = async (format: 'partner' | 'csv' = 'partner') => {
     setIsExporting(true);
     try {
       const res = await fetch('/api/admin/sourcing-orders/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(checked.size ? { ids: [...checked] } : {}),
+        body: JSON.stringify(checked.size ? { ids: [...checked], format } : { format }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -231,14 +231,20 @@ export default function AdminSourcingOrdersPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = res.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'ddalkkak-orders.csv';
+      a.download = res.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || (format === 'csv' ? 'ddalkkak-orders-check.csv' : 'ddalkkak-dongbag.xlsx');
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(`주문 ${res.headers.get('X-Exported-Orders') || ''}건의 주문서를 내려받았습니다.`);
-      setChecked(new Set());
-      loadOrders();
+      toast.success(
+        format === 'csv'
+          ? `주문 ${res.headers.get('X-Exported-Orders') || ''}건의 확인용 표를 내려받았습니다.`
+          : `주문 ${res.headers.get('X-Exported-Orders') || ''}건의 주문서를 내려받았습니다. 통관품목 번호(L열)를 확인한 뒤 올려 주세요.`
+      );
+      if (format !== 'csv') {
+        setChecked(new Set());
+        loadOrders();
+      }
     } catch {
       toast.error('주문서를 만들지 못했습니다. 네트워크를 확인해주세요.');
     } finally {
@@ -271,14 +277,15 @@ export default function AdminSourcingOrdersPage() {
         <h1 className="text-2xl font-bold text-text-primary">소싱 주문 관리</h1>
         <div className="flex flex-wrap gap-2">
         <Button onClick={openRates} variant="tertiary">국제운송비 요율표</Button>
-        <Button onClick={handleExport} isLoading={isExporting} disabled={!checked.size && !notExportedCount} variant="secondary">
+        <Button onClick={() => handleExport('csv')} disabled={isExporting || (!checked.size && !notExportedCount)} variant="tertiary">확인용 표 (CSV)</Button>
+        <Button onClick={() => handleExport('partner')} isLoading={isExporting} disabled={!checked.size && !notExportedCount} variant="secondary">
           <Download className="w-4 h-4 mr-1.5" aria-hidden="true" />
           {checked.size ? `선택한 ${checked.size}건 주문서 내보내기` : `새 주문서 내보내기 (${notExportedCount}건)`}
         </Button>
         </div>
       </div>
       <p className="text-sm text-text-tertiary mb-5 leading-relaxed">
-        결제 완료 주문을 주문서(엑셀)로 내려받아 배송대행사에 전달하고, 진행 상황에 맞춰 단계를 바꿔 주세요. 단계를 바꾸면 고객 앱으로 알림이 갑니다.
+        결제 완료 주문을 동백 엑셀대량등록 양식(.xlsx)으로 내려받아 배송대행사 사이트의 구매대행 → 엑셀대량등록에 올리고, 진행 상황에 맞춰 단계를 바꿔 주세요. 올리기 전에 통관품목 번호(L열, 상품명으로 추정한 값)를 확인용 표와 대조해 주세요. 단계를 바꾸면 고객 앱으로 알림이 갑니다.
       </p>
 
       {/* 할 일 요약 */}
@@ -652,7 +659,7 @@ export default function AdminSourcingOrdersPage() {
             {/* 요율표로 견적 계산 */}
             {!intlLocked && (
               <div className="p-3 rounded-[var(--radius-md)] bg-surface-soft">
-                <p className="text-sm font-medium text-muted mb-2">상자 크기 (cm) — 부피 무게 계산용, 저장되지 않습니다</p>
+                <p className="text-sm font-medium text-muted mb-2">상자 크기 (cm) — 부피 할증 계산용, 저장되지 않습니다</p>
                 <div className="grid grid-cols-3 gap-2">
                   {(['width', 'depth', 'height'] as const).map((key) => (
                     <input
@@ -672,9 +679,9 @@ export default function AdminSourcingOrdersPage() {
                       ? `${SHIPPING_METHODS[shippingMethod].label} 요율표가 비어 있습니다. 위쪽 "국제운송비 요율표"에 배송대행사 요금을 넣으면 무게로 자동 계산됩니다.`
                       : !quote
                         ? '측정 무게를 넣으면 요율표로 금액을 계산합니다.'
-                        : quote.fee === null
-                          ? `적용 무게 ${quote.chargeableKg}kg — 요율표 범위를 벗어납니다. 배송대행사 견적을 직접 입력해 주세요.`
-                          : `적용 무게 ${quote.chargeableKg}kg${quote.volumeApplied ? ` (부피 무게 ${quote.volumeKg}kg 적용)` : ''} → 요율표 금액 ${formatPrice(quote.fee)}`}
+                        : quote.fee === null || quote.baseFee === null
+                          ? '요율표 범위를 벗어나는 무게입니다. 배송대행사 견적을 직접 입력해 주세요.'
+                          : `운송비 ${formatPrice(quote.baseFee)}${quote.weightSurcharge ? ` + 무게 할증 ${formatPrice(quote.weightSurcharge)}` : ''}${quote.sizeSurcharge ? ` + 부피 할증 ${formatPrice(quote.sizeSurcharge)} (세 변 합 ${quote.sideSum}cm)` : ''} = ${formatPrice(quote.fee)}${quote.oversize ? ' · 할증료 표를 벗어나는 크기·무게입니다 (화물 택배 착불 대상인지 확인)' : ''}`}
                   </p>
                   {quote && quote.fee !== null && (
                     <Button size="sm" variant="secondary" onClick={() => setIntlFee(String(quote.fee))}>이 금액 넣기</Button>
@@ -808,7 +815,7 @@ export default function AdminSourcingOrdersPage() {
             ))}
           </div>
           <p className="text-xs text-text-tertiary leading-relaxed">
-            부피 무게는 가로×세로×높이(cm)÷6000으로 계산하며, 4kg 미만이고 세 변의 합이 80cm 이내인 상자에는 적용하지 않습니다.
+            동백인터내셔널 배송비용안내의 부가세 포함 금액입니다 (100kg까지). 무게 할증(해운 4kg 초과, 항공 2kg 이상)과 부피 할증(세 변의 합 80cm 초과)은 견적 계산 때 자동으로 더합니다. 구매 수수료, 부가 서비스, 관·부가세는 들어 있지 않으니 견적에 따로 더해 주세요.
           </p>
           <div className="flex gap-3 justify-end">
             <Button variant="tertiary" onClick={() => setRatesOpen(false)}>닫기</Button>
