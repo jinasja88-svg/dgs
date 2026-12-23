@@ -51,6 +51,7 @@ const SERVICE = {
 } as const;
 
 export interface PartnerSheetOrder {
+  rocket_growth?: boolean | null;
   order_number: string;
   items: SourcingOrderItem[] | null;
   shipping_address: unknown;
@@ -122,4 +123,78 @@ export function buildPartnerOrderSheets(orders: PartnerSheetOrder[]): XlsxSheet[
   return [
     { name: '신청', rows, widths: [9, 12, 12, 12, 15, 9, 40, 10, 18, 28, 20, 10, 16, 20, 40, 8, 24, 8, 7, 10, 30, 40, 18, 9, 9, 12, 12, 12] },
   ];
+}
+
+/**
+ * 동백 "로켓 엑셀대량등록" 양식 (BulkExcelRocketSample_20250311.xlsx). 파일 하나가 주문서 1건이라 주문마다 따로 만든다.
+ * 수취인 정보는 첫 줄에만 적고, 운송방식(로켓-해운/항공/LCL)은 올릴 때 화면에서 고른다.
+ * 상품 바코드 파일·물류부착서류·박스동봉서류는 파일에 넣을 수 없어 등록 화면에서 첨부한다.
+ */
+export const ROCKET_SHEET_HEADERS = [
+  '예치금 자동결제\n( 자동결제 = 1, 수동결제 = 2 )',
+  '상호명(한글)',
+  '상호명(영문)',
+  '휴대폰 번호',
+  '우편번호',
+  '수취인 주소',
+  '사업자번호',
+  '센터 요청사항',
+  '부가서비스',
+  '통관품목 번호',
+  '상품명',
+  '색상',
+  '사이즈',
+  '수량',
+  '합계',
+  '이미지 URL',
+  '상품 URL',
+  '트래킹번호\n(중국 운송장번호)',
+  '라벨정보\n사용 시 "1" 기재',
+  '라벨상품명(한글)',
+  '바코드번호',
+  '소재',
+  '원산지표기\n사용 시 "1" 기재\n바코드 출력시 MADE IN CHINA 포함',
+  '14세이상표기\n사용 시 "1" 기재\n바코드 출력시14세이상 표기',
+] as const;
+
+/** 로켓 주문서의 부가서비스: 기본검수(2) · 사업자통관(7) · 라벨부착 소(73) */
+const ROCKET_SERVICES = [SERVICE.basicInspection, 7, 73];
+
+export function buildRocketOrderSheet(order: PartnerSheetOrder): XlsxSheet[] {
+  const address = (order.shipping_address ?? {}) as Partial<ShippingAddress>;
+  const business = (order.business_info ?? {}) as Partial<BusinessInfo>;
+  const services = [...ROCKET_SERVICES];
+  if (order.packing_reinforce) services.push(SERVICE.outerAirCap, SERVICE.fragileSticker);
+  const rows: XlsxCell[][] = [[...ROCKET_SHEET_HEADERS]];
+  (order.items ?? []).forEach((item, index) => {
+    const first = index === 0;
+    const customs = guessCustomsItem(item.title || '');
+    rows.push([
+      first ? 2 : '',
+      first ? business.company_name || address.name : '',
+      '', // 상호명(영문): 받지 않는다 — 올리기 전에 직접 적는다
+      first ? address.phone : '',
+      first ? address.postal_code : '',
+      first ? [address.address, address.detail_address].filter(Boolean).join(', ') : '',
+      first ? (business.registration_number || '').replace(/\D/g, '') : '',
+      first ? [`주문번호 ${order.order_number}`, order.request_note || ''].filter(Boolean).join(' / ') : '',
+      first ? services.join(',') : '',
+      customs?.code,
+      item.title,
+      item.sku_name || '단일 옵션',
+      'FREE',
+      item.quantity,
+      Math.round(item.price_cny * item.quantity * 100) / 100,
+      item.image || `https://detail.1688.com/offer/${item.product_id}.html`,
+      `https://detail.1688.com/offer/${item.product_id}.html`,
+      first ? order.cn_tracking_number : '',
+      item.rocket_barcode ? 1 : '',
+      item.rocket_label_name || item.title,
+      item.rocket_barcode,
+      '',
+      1,
+      '',
+    ]);
+  });
+  return [{ name: '신청', rows, widths: [12, 16, 16, 15, 9, 40, 14, 28, 12, 10, 40, 20, 8, 7, 10, 30, 40, 18, 9, 36, 18, 8, 10, 10] }];
 }

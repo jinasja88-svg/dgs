@@ -212,6 +212,8 @@ export interface SourcingOrder {
   stage_history?: Array<{ step: string; at: string }> | null;
   /** 국제 배송 방식: sea(해운) | air(항공) */
   shipping_method?: 'sea' | 'air' | 'lcl' | null;
+  /** 쿠팡 로켓그로스 입고 대행 신청 */
+  rocket_growth?: boolean | null;
   /** 파트너(배송대행) 주문서 번호 */
   partner_order_no?: string | null;
   /** 중국 내 택배 트래킹 번호 */
@@ -255,6 +257,9 @@ export interface SourcingOrderItem {
   /** 1688 판매자 (공급자 실적 집계용). seller_id 는 번역 전 판매자명 */
   seller_id?: string;
   seller_name?: string;
+  /** 쿠팡 로켓그로스 입고 신청 시: 쿠팡 상품 바코드와 라벨에 찍을 상품명 */
+  rocket_barcode?: string;
+  rocket_label_name?: string;
 }
 
 /** B2B 결제 시 입력하는 주문자 사업자 정보 (필수) */

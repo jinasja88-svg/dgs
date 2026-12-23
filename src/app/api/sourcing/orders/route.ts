@@ -73,8 +73,9 @@ export async function POST(request: NextRequest) {
     packing_reinforce,
     insurance_requested,
     request_note,
+    rocket_growth,
   } = body as {
-    items: Array<{ product_id: string; title: string; image: string; sku_id?: string; sku_name?: string; quantity: number; price_cny: number; price_krw: number }>;
+    items: Array<{ product_id: string; title: string; image: string; sku_id?: string; sku_name?: string; quantity: number; price_cny: number; price_krw: number; rocket_barcode?: string; rocket_label_name?: string }>;
     shipping_address: {
       name?: string;
       recipient?: string;
@@ -93,6 +94,7 @@ export async function POST(request: NextRequest) {
     packing_reinforce?: boolean;
     insurance_requested?: boolean;
     request_note?: string;
+    rocket_growth?: boolean;
   };
   const idempotencyKey =
     typeof idempotency_key === 'string' && /^[\w-]{8,64}$/.test(idempotency_key) ? idempotency_key : null;
@@ -154,6 +156,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: 409 });
     }
     throw err;
+  }
+  // 로켓그로스 입고 신청: 상품마다 쿠팡 바코드가 있어야 물류센터에서 라벨을 붙일 수 있다
+  const isRocket = rocket_growth === true;
+  if (isRocket) {
+    const rocketInfo = new Map<string, { barcode: string; label: string }>();
+    for (const raw of rawItems) {
+      const barcode = typeof raw.rocket_barcode === 'string' ? raw.rocket_barcode.replace(/\s+/g, '').slice(0, 40) : '';
+      if (!/^[A-Za-z0-9-]{6,40}$/.test(barcode)) {
+        return NextResponse.json({ error: '로켓그로스 입고 상품의 쿠팡 바코드 번호를 모두 입력해주세요.' }, { status: 400 });
+      }
+      const label = typeof raw.rocket_label_name === 'string' ? raw.rocket_label_name.trim().slice(0, 100) : '';
+      rocketInfo.set(`${raw.product_id}:${raw.sku_id || ''}`, { barcode, label });
+    }
+    items = items.map((item) => {
+      const info = rocketInfo.get(`${item.product_id}:${item.sku_id || ''}`);
+      return info ? { ...item, rocket_barcode: info.barcode, rocket_label_name: info.label || item.title.slice(0, 100) } : item;
+    });
   }
   const total_krw = items.reduce((sum, i) => sum + i.price_krw * i.quantity, 0);
   const total_cny = Math.round(items.reduce((sum, i) => sum + i.price_cny * i.quantity, 0) * 100) / 100;
@@ -238,6 +257,7 @@ export async function POST(request: NextRequest) {
       packing_reinforce: packing_reinforce === true,
       insurance_requested: insurance_requested === true,
       request_note: typeof request_note === 'string' && request_note.trim() ? request_note.trim().slice(0, 500) : null,
+      rocket_growth: isRocket,
       shipping_address: normalizedShippingAddress,
       business_info: savedBusinessInfo,
       idempotency_key: idempotencyKey,

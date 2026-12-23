@@ -68,6 +68,9 @@ export default function CheckoutPage() {
   const [packingReinforce, setPackingReinforce] = useState(false);
   const [insuranceRequested, setInsuranceRequested] = useState(false);
   const [requestNote, setRequestNote] = useState('');
+  // 쿠팡 로켓그로스 입고 대행: 상품별 쿠팡 바코드와 라벨 상품명 (키 = product_id:sku_id)
+  const [rocketGrowth, setRocketGrowth] = useState(false);
+  const [rocketInfo, setRocketInfo] = useState<Record<string, { barcode: string; label: string }>>({});
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [userEmail, setUserEmail] = useState('');
@@ -291,6 +294,13 @@ export default function CheckoutPage() {
       failField(missingBusinessField.name, `사업자 정보의 ${missingBusinessField.label} 항목을 확인해주세요.`);
       return;
     }
+    if (rocketGrowth) {
+      const index = items.findIndex((i) => !/^[A-Za-z0-9-]{6,40}$/.test((rocketInfo[`${i.product_id}:${i.sku_id || ''}`]?.barcode || '').replace(/\s+/g, '')));
+      if (index >= 0) {
+        failField(`rocket_barcode_${index}`, '로켓그로스 입고 상품의 쿠팡 바코드 번호를 입력해주세요.');
+        return;
+      }
+    }
     if (!agree.terms || !agree.privacy || !agree.coupang) {
       failField(!agree.terms ? 'agree_terms' : !agree.privacy ? 'agree_privacy' : 'agree_coupang', '필수 약관에 모두 동의해주세요.');
       return;
@@ -300,7 +310,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       // 1) 주문 생성 (결제 실패 후 재시도면 기존 pending 주문 재사용 — 단, 입력값을 고쳤으면 새로 만든다)
-      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod, packingReinforce, insuranceRequested, requestNote]);
+      const fingerprint = JSON.stringify([items, submittedShippingAddress, business, shippingMethod, packingReinforce, insuranceRequested, requestNote, rocketGrowth, rocketGrowth ? rocketInfo : null]);
       let order = pendingOrder;
       if (order && order.fingerprint !== fingerprint) {
         // 이전 주문은 결제되지 않은 채 남으므로 취소해 둔다 (실패해도 새 주문 진행에는 영향 없음)
@@ -327,12 +337,19 @@ export default function CheckoutPage() {
               quantity: i.quantity,
               price_cny: i.price_cny,
               price_krw: i.price_krw,
+              ...(rocketGrowth
+                ? {
+                    rocket_barcode: (rocketInfo[`${i.product_id}:${i.sku_id || ''}`]?.barcode || '').replace(/\s+/g, ''),
+                    rocket_label_name: rocketInfo[`${i.product_id}:${i.sku_id || ''}`]?.label || '',
+                  }
+                : {}),
             })),
             idempotency_key: idempotencyKey.current,
             shipping_method: shippingMethod,
             packing_reinforce: packingReinforce,
             insurance_requested: insuranceRequested,
             request_note: requestNote,
+            rocket_growth: rocketGrowth,
             shipping_address: submittedShippingAddress,
             save_shipping_address:
               !selectedAddress && saveManualAddress,
@@ -740,6 +757,79 @@ export default function CheckoutPage() {
             </section>
           )}
 
+          {/* 쿠팡 로켓그로스 입고 대행 */}
+          <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
+            <h2 className="text-sm font-semibold mb-1">쿠팡 로켓그로스 입고 <span className="font-normal text-muted">(선택)</span></h2>
+            <p className="text-xs text-body mb-3 leading-relaxed">
+              물류센터에서 상품마다 쿠팡 바코드 라벨과 원산지 표시를 붙여 쿠팡 물류센터로 바로 입고합니다. 작업비는 국제운송비 견적에 함께 안내됩니다.
+            </p>
+            <label
+              htmlFor="opt-rocket"
+              className={`flex items-start gap-3 min-h-11 p-3 border rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
+                rocketGrowth ? 'border-ink bg-surface-soft' : 'border-hairline hover:border-ink'
+              }`}
+            >
+              <input
+                id="opt-rocket"
+                type="checkbox"
+                checked={rocketGrowth}
+                onChange={(e) => setRocketGrowth(e.target.checked)}
+                className="w-5 h-5 mt-0.5 flex-shrink-0 accent-[var(--color-primary)]"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-ink">로켓그로스 입고로 진행</span>
+                <span className="block text-xs text-body mt-0.5 leading-relaxed">쿠팡 윙에서 입고를 먼저 생성하고, 배송지에는 배정받은 쿠팡 물류센터 주소를 넣어 주세요.</span>
+              </span>
+            </label>
+            {rocketGrowth && (
+              <div className="mt-4 space-y-4">
+                {items.map((item, index) => {
+                  const key = `${item.product_id}:${item.sku_id || ''}`;
+                  const info = rocketInfo[key] || { barcode: '', label: '' };
+                  const setInfo = (patch: Partial<{ barcode: string; label: string }>) =>
+                    setRocketInfo((prev) => ({ ...prev, [key]: { ...info, ...patch } }));
+                  return (
+                    <div key={key} className="border-t border-hairline pt-4 first:border-t-0 first:pt-0">
+                      <p className="text-sm text-ink line-clamp-2">{item.title}</p>
+                      {item.sku_name && <p className="text-xs text-muted mt-0.5">{item.sku_name}</p>}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+                        <div>
+                          <label htmlFor={`rocket_barcode_${index}`} className={labelCls}>쿠팡 바코드 번호 <span className="text-error">*</span></label>
+                          <input
+                            id={`rocket_barcode_${index}`}
+                            name={`rocket_barcode_${index}`}
+                            value={info.barcode}
+                            onChange={(e) => setInfo({ barcode: e.target.value.slice(0, 40) })}
+                            placeholder="예: S0012345678901"
+                            autoCapitalize="characters"
+                            autoComplete="off"
+                            aria-invalid={invalid(`rocket_barcode_${index}`)}
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`rocket_label_${index}`} className={labelCls}>라벨 상품명</label>
+                          <input
+                            id={`rocket_label_${index}`}
+                            value={info.label}
+                            onChange={(e) => setInfo({ label: e.target.value.slice(0, 100) })}
+                            placeholder="비워 두면 상품명으로 인쇄됩니다"
+                            className={inputCls}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <ul className="text-xs text-body leading-relaxed list-disc pl-5 space-y-1">
+                  <li>쿠팡에서 내려받은 상품 바코드 파일, 물류 부착 서류, 박스 동봉 서류는 주문 후 1:1 상담으로 보내 주세요. 서류가 있어야 출고됩니다.</li>
+                  <li>입고 사진(도착 운송장·상자·상품)과 바코드·원산지 부착 사진을 확인하실 수 있습니다. 쿠팡 입고 규정에 맞는지는 주문자가 확인해야 합니다.</li>
+                  <li>새 상자 포장, 파렛트 작업 등이 필요하면 요청사항에 적어 주세요.</li>
+                </ul>
+              </div>
+            )}
+          </section>
+
           {/* 사업자 정보 (필수) */}
           <section className="bg-canvas border border-hairline rounded-[var(--radius-md)] p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold mb-1">
@@ -818,7 +908,7 @@ export default function CheckoutPage() {
               <strong className="text-ink">쿠팡 로켓그로스 입고 안내</strong><br />
               소싱한 상품을 쿠팡 로켓그로스로 입고하실 경우 원산지 표시(예: Made in China), 상품/박스 바코드 부착,
               쿠팡 입고·포장·라벨 규정 준수가 필요합니다. 관련 준비 및 규정 위반에 따른 책임은 셀러(주문자)에게 있으며,
-              본 서비스는 1688 소싱·통관·배송 대행만 제공합니다.
+              본 서비스는 1688 소싱·통관·배송 대행과, 신청 시 물류센터의 바코드·원산지 부착 작업 전달만 제공합니다.
             </div>
 
             <div className="space-y-2 text-sm">

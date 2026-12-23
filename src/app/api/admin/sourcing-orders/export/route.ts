@@ -5,7 +5,7 @@ import { isAdmin } from '@/lib/auth';
 import { SHIPPING_METHODS, isShippingMethod, isWarehouseAddress } from '@/lib/fulfillment';
 import { getImportNotices, summarizeImportNotices } from '@/lib/sourcing/import-rules';
 import { guessCustomsItem } from '@/lib/partner/customs-items';
-import { buildPartnerOrderSheets } from '@/lib/partner/order-sheet';
+import { buildPartnerOrderSheets, buildRocketOrderSheet } from '@/lib/partner/order-sheet';
 import { buildXlsx } from '@/lib/xlsx-lite';
 import type { BusinessInfo, ShippingAddress, SourcingOrderItem } from '@/types';
 
@@ -29,7 +29,7 @@ function cell(value: unknown): string {
 /**
  * 배송대행 파트너(동백인터내셔널)에게 보낼 주문서.
  * 파트너와 API 연동이 없어 파트너 사이트의 엑셀대량등록(구매대행)에 파일을 올린다.
- * body.format: 'partner'(기본) = 파트너 대량등록 양식 그대로인 .xlsx, 'csv' = 내부 확인용 CSV(통관 주의·추정 통관품목 포함, 내보냄 표시 안 함).
+ * body.format: 'rocket' = 로켓그로스 주문 1건의 로켓 엑셀대량등록 양식, 'partner'(기본) = 파트너 대량등록 양식 그대로인 .xlsx, 'csv' = 내부 확인용 CSV(통관 주의·추정 통관품목 포함, 내보냄 표시 안 함).
  * body.ids 가 없으면 아직 내보내지 않은 '결제 완료' 주문 전부. 내보낸 주문에는 exported_at 을 찍는다.
  */
 export async function POST(request: NextRequest) {
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   let query = admin
     .from('sourcing_orders')
-    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, cn_tracking_number, packing_reinforce, insurance_requested, request_note')
+    .select('id, order_number, created_at, status, items, shipping_address, business_info, shipping_method, cn_tracking_number, rocket_growth, packing_reinforce, insurance_requested, request_note')
     .order('created_at', { ascending: true })
     .limit(MAX_ORDERS);
   query = ids.length ? query.in('id', ids) : query.eq('status', 'paid').is('exported_at', null);
@@ -61,19 +61,43 @@ export async function POST(request: NextRequest) {
 
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
 
+  // 로켓그로스 주문은 양식이 달라 주문 1건씩 따로 내보낸다 (body.format = 'rocket', ids 한 개)
+  if (body?.format === 'rocket') {
+    const order = exportable.find((o) => o.rocket_growth);
+    if (!order || ids.length !== 1) {
+      return NextResponse.json({ error: '로켓그로스 주문서는 로켓그로스 주문 한 건씩 내려받을 수 있습니다.' }, { status: 400 });
+    }
+    const file = buildXlsx(buildRocketOrderSheet({ ...order, items: (order.items ?? []) as SourcingOrderItem[] }));
+    await admin.from('sourcing_orders').update({ exported_at: new Date().toISOString() }).eq('id', order.id);
+    return new NextResponse(new Uint8Array(file), {
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="ddalkkak-dongbag-rocket-${order.order_number}.xlsx"`,
+        'X-Exported-Orders': '1',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   if (body?.format !== 'csv') {
+    // 일반 양식에는 로켓그로스 주문을 넣지 않는다
+    const general = exportable.filter((o) => !o.rocket_growth);
+    if (!general.length) {
+      return NextResponse.json({ error: '로켓그로스 주문은 주문 관리 창의 "로켓 주문서 내려받기"로 한 건씩 내려받아 주세요.' }, { status: 400 });
+    }
     const file = buildXlsx(
-      buildPartnerOrderSheets(exportable.map((o) => ({ ...o, items: (o.items ?? []) as SourcingOrderItem[] })))
+      buildPartnerOrderSheets(general.map((o) => ({ ...o, items: (o.items ?? []) as SourcingOrderItem[] })))
     );
     await admin
       .from('sourcing_orders')
       .update({ exported_at: new Date().toISOString() })
-      .in('id', exportable.map((o) => o.id));
+      .in('id', general.map((o) => o.id));
     return new NextResponse(new Uint8Array(file), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="ddalkkak-dongbag-${today}.xlsx"`,
-        'X-Exported-Orders': String(exportable.length),
+        'X-Exported-Orders': String(general.length),
+        'X-Skipped-Rocket-Orders': String(exportable.length - general.length),
         'Cache-Control': 'no-store',
       },
     });

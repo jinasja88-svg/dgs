@@ -950,6 +950,7 @@ export type Database = {
           payment_key: string | null
           payment_method: string | null
           request_note: string | null
+          rocket_growth: boolean
           service_fee: number
           shipping_address: Json | null
           shipping_fee: number
@@ -991,6 +992,7 @@ export type Database = {
           payment_key?: string | null
           payment_method?: string | null
           request_note?: string | null
+          rocket_growth?: boolean
           service_fee?: number
           shipping_address?: Json | null
           shipping_fee?: number
@@ -1031,6 +1033,7 @@ export type Database = {
           payment_key?: string | null
           payment_method?: string | null
           request_note?: string | null
+          rocket_growth?: boolean
           service_fee?: number
           shipping_address?: Json | null
           shipping_fee?: number

@@ -212,6 +212,37 @@ export default function AdminSourcingOrdersPage() {
     [orders, searchOrderNumber]
   );
 
+  // 로켓그로스 주문은 동백 로켓 엑셀대량등록 양식으로 한 건씩 내려받는다
+  const handleRocketExport = async (id: string) => {
+    setIsExporting(true);
+    try {
+      const res = await fetch('/api/admin/sourcing-orders/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [id], format: 'rocket' }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || '주문서를 만들지 못했습니다.');
+        return;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'ddalkkak-dongbag-rocket.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success('로켓그로스 주문서를 내려받았습니다.');
+      loadOrders();
+    } catch {
+      toast.error('주문서를 만들지 못했습니다. 네트워크를 확인해주세요.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const notExportedCount = orders.filter((o) => o.status === 'paid' && !o.exported_at).length;
   const quoteNeededCount = orders.filter((o) => o.status === 'purchasing' && o.fulfillment_stage === 'warehouse_in').length;
   const quoteWaitingCount = orders.filter((o) => isIntlPaymentDue(o)).length;
@@ -242,7 +273,7 @@ export default function AdminSourcingOrdersPage() {
       toast.success(
         format === 'csv'
           ? `주문 ${res.headers.get('X-Exported-Orders') || ''}건의 확인용 표를 내려받았습니다.`
-          : `주문 ${res.headers.get('X-Exported-Orders') || ''}건의 주문서를 내려받았습니다. 통관품목 번호(L열)를 확인한 뒤 올려 주세요.`
+          : `주문 ${res.headers.get('X-Exported-Orders') || ''}건의 주문서를 내려받았습니다. 통관품목 번호(L열)를 확인한 뒤 올려 주세요.${Number(res.headers.get('X-Skipped-Rocket-Orders')) > 0 ? ' 로켓그로스 주문은 주문 창에서 따로 내려받아 주세요.' : ''}`
       );
       if (format !== 'csv') {
         setChecked(new Set());
@@ -292,7 +323,7 @@ export default function AdminSourcingOrdersPage() {
         </div>
       </div>
       <p className="text-sm text-text-tertiary mb-5 leading-relaxed">
-        결제 완료 주문을 동백 엑셀대량등록 양식(.xlsx)으로 내려받아 배송대행사 사이트의 구매대행 → 엑셀대량등록에 올리고, 진행 상황에 맞춰 단계를 바꿔 주세요. 올리기 전에 통관품목 번호(L열, 상품명으로 추정한 값)를 확인용 표와 대조해 주세요. 통관품목 번호는 필수라, 비어 있는 줄은 직접 채워야 접수됩니다. 올리면 동백 화면에 내용이 표로 나오고, 거기서 '접수신청'을 눌러야 실제 접수됩니다. 단계를 바꾸면 고객 앱으로 알림이 갑니다.
+        결제 완료 주문을 동백 엑셀대량등록 양식(.xlsx)으로 내려받아 배송대행사 사이트의 구매대행 → 엑셀대량등록에 올리고, 진행 상황에 맞춰 단계를 바꿔 주세요. 올리기 전에 통관품목 번호(L열, 상품명으로 추정한 값)를 확인용 표와 대조해 주세요. 통관품목 번호는 필수라, 비어 있는 줄은 직접 채워야 접수됩니다. 올리면 동백 화면에 내용이 표로 나오고, 거기서 “접수신청”을 눌러야 실제 접수됩니다. 단계를 바꾸면 고객 앱으로 알림이 갑니다.
       </p>
 
       {/* 할 일 요약 */}
@@ -543,6 +574,28 @@ export default function AdminSourcingOrdersPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {selectedOrder.rocket_growth && (
+                <div className="mt-3 p-3 rounded-[var(--radius-md)] bg-surface-soft">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <p className="text-sm font-semibold text-ink">쿠팡 로켓그로스 입고</p>
+                    <Button size="sm" variant="secondary" onClick={() => handleRocketExport(selectedOrder.id)} isLoading={isExporting}>
+                      로켓 주문서 내려받기
+                    </Button>
+                  </div>
+                  <ul className="space-y-1 text-xs text-text-secondary">
+                    {selectedOrder.items.map((item, i) => (
+                      <li key={i} className="break-all">
+                        <span className="font-mono text-ink">{item.rocket_barcode || '바코드 없음'}</span>
+                        {' · '}
+                        {item.rocket_label_name || item.title}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-text-tertiary mt-2 leading-relaxed">
+                    동백 사이트의 로켓그로스 → 로켓 엑셀대량등록에 올립니다(구분: 로켓 구매대행, 운송방식은 화면에서 선택). 상호명(영문)과 통관품목 번호를 확인하고, 고객이 1:1 상담으로 보낸 상품 바코드 파일·물류 부착 서류·박스 동봉 서류를 등록 화면에서 첨부해 주세요. 라벨 부착(개당 100원~), 새 상자 포장, 파렛트 등 작업비는 견적에 따로 더합니다.
+                  </p>
+                </div>
               )}
             </section>
 

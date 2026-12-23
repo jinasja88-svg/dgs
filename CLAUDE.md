@@ -110,6 +110,7 @@ The support chat (`SupportChatWidget` → `/api/chat`, admin side `/admin/chat` 
 - **고객 화면** — 체크아웃에서 국제 배송 방식(`shipping_method`: sea 7~15일 / air 2~5일 / lcl 대량 화물 — `20261224040000_shipping_method_lcl.sql`, 견적은 `quoteLcl()`이 상자 부피(CBM)로 계산, 요율표는 해운·항공만) 선택, 주문 상세의 `OrderProgress`(5단계 + 현재 세부 단계 + 이력), 국제운송비 결제 카드, 검수 결과, 국내 운송장 배송 조회, "같은 상품 다시 담기".
 - **수입 주의 안내** — `src/lib/sourcing/import-rules.ts`: 상품명 키워드로 파트너 취급 불가 품목(배터리·드론·식물·이미테이션·희귀/천연·성분 미확인)과 인증·신고 대상(KC 전기/어린이, 식품용 기구, 식품, 화장품)을 상품 페이지·주문서·관리자 주문 모달·내보낸 주문서에 표시한다. 참고용 안내일 뿐 주문을 막지 않는다.
 - **공급자 실적** — 주문 항목에 `seller_id`(번역 전 판매자명)·`seller_name`을 저장하고, `get_seller_stats` RPC(service role) → `/api/sourcing/seller-stats`가 배송 완료 3건 이상인 공급자만 상품 페이지에 실적을 보여 준다.
+- **쿠팡 로켓그로스 입고** — 체크아웃의 "쿠팡 로켓그로스 입고"를 켜면 `sourcing_orders.rocket_growth`(`20261224050000_order_rocket_growth.sql`)와 상품별 `items[].rocket_barcode` / `rocket_label_name`(바코드 필수)이 저장된다. 일반 주문서 내보내기에서는 빠지고, 관리자 주문 모달의 "로켓 주문서 내려받기"(`format: 'rocket'`, 주문 1건 = 파일 1개, `buildRocketOrderSheet`)가 동백 로켓 엑셀대량등록 양식(24개 열)으로 만든다. 운송 요금은 일반 해운·항공과 같고, 라벨·포장·파렛트 등 로켓 부가서비스 비용(부가세 별도)은 관리자가 견적에 더한다. 바코드 파일·물류 부착 서류·박스 동봉 서류는 고객이 1:1 상담으로 보내고 관리자가 동백 등록 화면에서 첨부한다. 군포 3PL 보관·출고는 다루지 않는다.
 - **파트너 비용** — 견적 계산기의 체크 상자로 구매 수수료(`PARTNER_PURCHASE_FEE_RATE`)를 견적에 넣을 수 있고, 도서산간은 `getRemoteFeeShortfall()`(`src/lib/shipping.ts`, 파트너 추가운임 표)이 주문 때 받은 할증과의 차액을 더한다. `/admin/settlement`에 월별 구매 수수료·제휴 환급 추정치가 나온다.
 - 파트너 조건(구매대행 수수료 등)은 고객 화면과 상담 AI에 노출하지 않는다. 파트너 정책이 바뀌면 `fulfillment.ts`, `import-rules.ts`, `support-ai/knowledge.ts`, 이용약관·가이드를 함께 고친다.
 
@@ -257,7 +258,7 @@ Key tables beyond standard auth:
 | Table | Notes |
 |-------|-------|
 | `profiles` | `role` column + `preferred_categories text[]` (added manually) |
-| `sourcing_orders` | Order lifecycle; `items jsonb[]` column holds per-product details. Partner fulfilment columns (`fulfillment_stage`, `stage_history`, `shipping_method`, `partner_order_no`, `cn_tracking_number`, `weight_kg`, `inspection_*`, `intl_shipping_fee`, `intl_quoted_at`, `intl_paid_at`, `intl_payment_key`, `exported_at`) come from `20261223000000_partner_fulfillment.sql`; `customer_notice`, `customer_notice_at` from `20261224000000_order_customer_notice.sql`; `domestic_carrier` from `20261224010000_order_domestic_carrier.sql` |
+| `sourcing_orders` | Order lifecycle (`rocket_growth` from `20261224050000_order_rocket_growth.sql`); `items jsonb[]` column holds per-product details. Partner fulfilment columns (`fulfillment_stage`, `stage_history`, `shipping_method`, `partner_order_no`, `cn_tracking_number`, `weight_kg`, `inspection_*`, `intl_shipping_fee`, `intl_quoted_at`, `intl_paid_at`, `intl_payment_key`, `exported_at`) come from `20261223000000_partner_fulfillment.sql`; `customer_notice`, `customer_notice_at` from `20261224000000_order_customer_notice.sql`; `domestic_carrier` from `20261224010000_order_domestic_carrier.sql` |
 | `sourcing_wishlist_items` | Per-user wishlist; synced from localStorage on login |
 | `sourcing_reviews` | One review per order (UNIQUE on `order_id, user_id`); only insertable when order `status = 'delivered'` |
 | `search_history` | Keyword search log per user |

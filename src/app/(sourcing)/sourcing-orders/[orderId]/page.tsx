@@ -416,6 +416,7 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
               <div className="flex-1 min-w-0">
                 <Link href={`/shop/${item.product_id}`} className="text-sm font-medium line-clamp-2 hover:underline">{item.title}</Link>
                 {item.sku_name && <p className="text-xs text-text-tertiary">{item.sku_name}</p>}
+                {item.rocket_barcode && <p className="text-xs text-text-tertiary break-all">쿠팡 바코드 {item.rocket_barcode}</p>}
                 <p className="text-xs text-text-tertiary">수량: {item.quantity.toLocaleString('ko-KR')}개</p>
               </div>
               <div className="text-right text-sm flex-shrink-0">
@@ -481,6 +482,12 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
         <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-sm">
           <dt className="text-text-tertiary">주문일</dt>
           <dd>{formatDate(order.created_at)}</dd>
+          {order.rocket_growth && (
+            <>
+              <dt className="text-text-tertiary">입고 방식</dt>
+              <dd>쿠팡 로켓그로스 입고 (바코드·원산지 부착)</dd>
+            </>
+          )}
           {(order.packing_reinforce || order.insurance_requested) && (
             <>
               <dt className="text-text-tertiary">부가 서비스</dt>
