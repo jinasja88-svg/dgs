@@ -655,6 +655,37 @@ export type Database = {
         }
         Relationships: []
       }
+      partner_terms: {
+        Row: {
+          b2b_note: string | null
+          id: number
+          purchase_fee_rate: number
+          purchase_rebate_rate: number
+          rebate_active: boolean
+          shipping_rebate_rate: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          b2b_note?: string | null
+          id?: number
+          purchase_fee_rate?: number
+          purchase_rebate_rate?: number
+          rebate_active?: boolean
+          shipping_rebate_rate?: number
+          updated_at?: string
+        }
+        Update: {
+          b2b_note?: string | null
+          id?: number
+          purchase_fee_rate?: number
+          purchase_rebate_rate?: number
+          rebate_active?: boolean
+          shipping_rebate_rate?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       products: {
         Row: {
           category_id: string | null

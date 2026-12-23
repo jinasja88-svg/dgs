@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import toast from 'react-hot-toast';
+import Button from '@/components/ui/Button';
 import { formatPrice, formatDate, getSourcingStatusLabel } from '@/lib/utils';
+import { DEFAULT_PARTNER_TERMS, type PartnerTerms } from '@/lib/intl-rates';
 import type { SourcingOrderStatus } from '@/types';
 
 interface SettlementSummary {
@@ -36,6 +39,58 @@ export default function AdminSettlementPage() {
   const [month, setMonth] = useState<number>(now.getMonth() + 1);
   const [data, setData] = useState<SettlementData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  // 파트너 거래 조건 (구매 수수료율·제휴 환급율·B2B 협의 메모). 비율 입력 칸은 % 단위 문자열
+  const [terms, setTerms] = useState<PartnerTerms>(DEFAULT_PARTNER_TERMS);
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [termsForm, setTermsForm] = useState({ fee: '5', purchaseRebate: '2', shippingRebate: '4', active: false, note: '' });
+  const [savingTerms, setSavingTerms] = useState(false);
+  const pct = (rate: number) => String(Math.round(rate * 1000) / 10);
+
+  useEffect(() => {
+    fetch('/api/admin/partner-terms')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: PartnerTerms | null) => {
+        if (json) setTerms(json);
+      })
+      .catch(() => {});
+  }, []);
+
+  const openTerms = () => {
+    setTermsForm({
+      fee: pct(terms.purchase_fee_rate),
+      purchaseRebate: pct(terms.purchase_rebate_rate),
+      shippingRebate: pct(terms.shipping_rebate_rate),
+      active: terms.rebate_active,
+      note: terms.b2b_note || '',
+    });
+    setTermsOpen(true);
+  };
+
+  const saveTerms = async () => {
+    setSavingTerms(true);
+    try {
+      const res = await fetch('/api/admin/partner-terms', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          purchase_fee_rate: Number(termsForm.fee) / 100,
+          purchase_rebate_rate: Number(termsForm.purchaseRebate) / 100,
+          shipping_rebate_rate: Number(termsForm.shippingRebate) / 100,
+          rebate_active: termsForm.active,
+          b2b_note: termsForm.note,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || '저장하지 못했습니다.');
+      setTerms(json);
+      setTermsOpen(false);
+      toast.success('파트너 조건을 저장했습니다.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '저장하지 못했습니다.');
+    } finally {
+      setSavingTerms(false);
+    }
+  };
 
   useEffect(() => {
     async function load() {
@@ -132,16 +187,22 @@ export default function AdminSettlementPage() {
 
       {/* 배송대행사 비용 참고 */}
       <div className="bg-white rounded-[var(--radius-lg)] p-5 shadow-card mb-6">
-        <h2 className="text-sm font-semibold text-text-primary mb-1">배송대행사 비용 참고</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h2 className="text-sm font-semibold text-text-primary">배송대행사 비용 참고</h2>
+          {!termsOpen && (
+            <Button size="sm" variant="secondary" onClick={openTerms}>파트너 조건 수정</Button>
+          )}
+        </div>
         <p className="text-xs text-text-tertiary mb-4 leading-relaxed">
-          이 달에 결제된 주문 기준의 추정치입니다. 실제 청구는 위안화 구매 금액과 배송대행사 견적을 따르고, 환급은 제휴가 확정된 경우에만 해당합니다. 월 정산은 없고 예치금을 충전해 씁니다.
+          이 달에 결제된 주문 기준의 추정치입니다. 실제 청구는 위안화 구매 금액과 배송대행사 견적을 따릅니다. 월 정산은 없고 예치금을 충전해 씁니다.
+          {terms.rebate_active ? ' 제휴 환급이 적용 중입니다.' : ' 환급은 제휴가 확정된 뒤에 해당합니다.'}
         </p>
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
           {[
             { label: '구매 대상 상품 금액', value: summary.partner_purchase_krw ?? 0 },
-            { label: '구매 수수료 예상 (5%)', value: Math.round((summary.partner_purchase_krw ?? 0) * 0.05) },
-            { label: '제휴 시 구매 환급 예상 (2%)', value: Math.round((summary.partner_purchase_krw ?? 0) * 0.02) },
-            { label: '제휴 시 배송비 환급 예상 (4%)', value: Math.round((summary.partner_intl_krw ?? 0) * 0.04) },
+            { label: `구매 수수료 예상 (${pct(terms.purchase_fee_rate)}%)`, value: Math.round((summary.partner_purchase_krw ?? 0) * terms.purchase_fee_rate) },
+            { label: `${terms.rebate_active ? '' : '제휴 시 '}구매 환급 예상 (${pct(terms.purchase_rebate_rate)}%)`, value: Math.round((summary.partner_purchase_krw ?? 0) * terms.purchase_rebate_rate) },
+            { label: `${terms.rebate_active ? '' : '제휴 시 '}배송비 환급 예상 (${pct(terms.shipping_rebate_rate)}%)`, value: Math.round((summary.partner_intl_krw ?? 0) * terms.shipping_rebate_rate) },
           ].map((row) => (
             <div key={row.label}>
               <dt className="text-xs text-text-tertiary mb-1">{row.label}</dt>
@@ -149,6 +210,61 @@ export default function AdminSettlementPage() {
             </div>
           ))}
         </dl>
+        {terms.b2b_note && !termsOpen && (
+          <div className="mt-4 p-3 rounded-[var(--radius-md)] bg-surface-soft text-sm">
+            <p className="text-xs text-text-tertiary mb-1">B2B 협의 조건</p>
+            <p className="text-text-secondary whitespace-pre-line break-words leading-relaxed">{terms.b2b_note}</p>
+          </div>
+        )}
+        {termsOpen && (
+          <div className="mt-5 pt-5 border-t border-border-light">
+            <p className="text-xs text-text-tertiary mb-3 leading-relaxed">
+              배송대행사와 협의한 값을 넣어 주세요. 구매 수수료율은 주문 관리의 견적 계산기에도 바로 반영됩니다. 고객 화면과 상담 AI에는 보이지 않습니다.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {([
+                ['fee', '구매 수수료 (%)'],
+                ['purchaseRebate', '구매 비용 환급 (%)'],
+                ['shippingRebate', '배송 비용 환급 (%)'],
+              ] as const).map(([key, label]) => (
+                <div key={key}>
+                  <label htmlFor={`terms-${key}`} className="block text-xs text-text-tertiary mb-1">{label}</label>
+                  <input
+                    id={`terms-${key}`}
+                    inputMode="decimal"
+                    value={termsForm[key]}
+                    onChange={(e) => setTermsForm((prev) => ({ ...prev, [key]: e.target.value.replace(/[^0-9.]/g, '').slice(0, 5) }))}
+                    className="w-full min-h-11 px-3 py-2 text-base border border-border rounded-[var(--radius-sm)] bg-white focus:outline-none focus:border-ink"
+                  />
+                </div>
+              ))}
+            </div>
+            <label htmlFor="terms-active" className="flex items-center gap-2.5 min-h-11 mt-2 text-sm text-text-primary cursor-pointer">
+              <input
+                id="terms-active"
+                type="checkbox"
+                checked={termsForm.active}
+                onChange={(e) => setTermsForm((prev) => ({ ...prev, active: e.target.checked }))}
+                className="w-5 h-5 accent-[var(--color-primary)]"
+              />
+              제휴 환급이 확정되어 적용 중
+            </label>
+            <label htmlFor="terms-note" className="block text-xs text-text-tertiary mt-2 mb-1">B2B 협력 단가 · 대량/정기 물량 조건 메모</label>
+            <textarea
+              id="terms-note"
+              rows={4}
+              value={termsForm.note}
+              onChange={(e) => setTermsForm((prev) => ({ ...prev, note: e.target.value.slice(0, 2000) }))}
+              placeholder="예: 월 출고 500kg 이상이면 해운 kg당 ○○원, 2027-01-01부터 적용"
+              className="w-full px-3 py-2 text-base border border-border rounded-[var(--radius-sm)] bg-white focus:outline-none focus:border-ink"
+            />
+            {/* 왼쪽 정렬: 모바일에서 오른쪽 아래 상담 버튼에 가리지 않게 */}
+            <div className="flex gap-2 mt-3">
+              <Button size="sm" onClick={saveTerms} isLoading={savingTerms}>저장</Button>
+              <Button size="sm" variant="ghost" onClick={() => setTermsOpen(false)} disabled={savingTerms}>취소</Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Status breakdown */}

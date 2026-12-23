@@ -21,6 +21,29 @@ export interface Dimensions {
 /** 파트너 구매비용안내: 일반 구매대행은 구매 금액의 5% 를 배송비 견적에 더해 청구한다 (관리자 화면 전용 — 고객에게 노출하지 않는다) */
 export const PARTNER_PURCHASE_FEE_RATE = 0.05;
 
+/** 파트너 거래 조건 (partner_terms 테이블, 관리자가 정산 화면에서 고친다). 비율은 0.05 = 5% */
+export interface PartnerTerms {
+  purchase_fee_rate: number;
+  /** 제휴 시 월 총 구매 비용 환급율 */
+  purchase_rebate_rate: number;
+  /** 제휴 시 월 총 배송 비용 환급율 */
+  shipping_rebate_rate: number;
+  rebate_active: boolean;
+  /** B2B 협력 단가·대량/정기 물량 조건 메모 */
+  b2b_note: string | null;
+  updated_at: string | null;
+}
+
+/** 동백 답변서(2026-12) 기준 기본값 */
+export const DEFAULT_PARTNER_TERMS: PartnerTerms = {
+  purchase_fee_rate: PARTNER_PURCHASE_FEE_RATE,
+  purchase_rebate_rate: 0.02,
+  shipping_rebate_rate: 0.04,
+  rebate_active: false,
+  b2b_note: null,
+  updated_at: null,
+};
+
 /** 파트너 통관수수료 안내: 사업자통관 수수료 (전자상거래 물류 기준, LCL 은 33,000원). 모든 주문이 사업자 통관이다 */
 export const BUSINESS_CUSTOMS_FEE = 22000;
 

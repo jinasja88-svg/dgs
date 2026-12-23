@@ -11,7 +11,7 @@ import StockHoldPanel from '@/components/admin/StockHoldPanel';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import { formatPrice, formatDate, formatDateShort, getSourcingStatusLabel } from '@/lib/utils';
-import { PARTNER_PURCHASE_FEE_RATE, formatRateLines, parseRateLines, quoteIntlShipping, quoteLcl, type IntlRate } from '@/lib/intl-rates';
+import { DEFAULT_PARTNER_TERMS, formatRateLines, parseRateLines, quoteIntlShipping, quoteLcl, type IntlRate, type PartnerTerms } from '@/lib/intl-rates';
 import { getRemoteFeeShortfall } from '@/lib/shipping';
 import {
   CUSTOMER_NOTICE_TEMPLATES,
@@ -127,6 +127,16 @@ export default function AdminSourcingOrdersPage() {
   useEffect(() => {
     loadRates();
   }, [loadRates]);
+
+  // 파트너 구매 수수료율 (정산 화면의 "파트너 조건"에서 고친다)
+  const { data: partnerTerms } = useQuery<PartnerTerms>({
+    queryKey: ['admin-partner-terms'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/partner-terms');
+      return res.ok ? res.json() : DEFAULT_PARTNER_TERMS;
+    },
+  });
+  const purchaseFeeRate = partnerTerms?.purchase_fee_rate ?? DEFAULT_PARTNER_TERMS.purchase_fee_rate;
 
   // 보관 재고 출고 신청 중 처리할 것 (견적 대기 · 결제 완료 후 출고 대기)
   const { data: pendingReleases = [] } = useQuery<PendingRelease[]>({
@@ -329,7 +339,7 @@ export default function AdminSourcingOrdersPage() {
   const hasRates = isLcl || rates.some((r) => r.method === shippingMethod);
   // 도서산간: 배송대행사 청구액이 주문 때 받은 할증보다 많으면 차액
   const remoteShortfall = selectedOrder ? getRemoteFeeShortfall(selectedOrder.shipping_address) : 0;
-  const purchaseFee = selectedOrder && includePurchaseFee ? Math.round((selectedOrder.total_krw * PARTNER_PURCHASE_FEE_RATE) / 10) * 10 : 0;
+  const purchaseFee = selectedOrder && includePurchaseFee ? Math.round((selectedOrder.total_krw * purchaseFeeRate) / 10) * 10 : 0;
   // LCL 은 국내 구간이 화물 착불이라 도서산간 차액을 더하지 않는다
   const quoteTotal = lclQuote ? lclQuote.fee + purchaseFee : quote && quote.fee !== null ? quote.fee + remoteShortfall + purchaseFee : null;
 
@@ -817,7 +827,7 @@ export default function AdminSourcingOrdersPage() {
                     onChange={(e) => setIncludePurchaseFee(e.target.checked)}
                     className="w-4 h-4"
                   />
-                  배송대행사 구매 수수료(상품 금액의 {Math.round(PARTNER_PURCHASE_FEE_RATE * 100)}%)를 견적에 포함
+                  배송대행사 구매 수수료(상품 금액의 {Math.round(purchaseFeeRate * 1000) / 10}%)를 견적에 포함
                 </label>
               </div>
             )}
