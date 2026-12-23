@@ -34,7 +34,7 @@ export async function PATCH(
   const admin = createAdminClient();
   const { data: current } = await admin
     .from('sourcing_orders')
-    .select('status, fulfillment_stage, stage_history, intl_shipping_fee, intl_quoted_at, intl_paid_at')
+    .select('status, fulfillment_stage, stage_history, intl_shipping_fee, intl_quoted_at, intl_paid_at, tracking_number, customer_notice')
     .eq('id', id)
     .single();
   if (!current) return NextResponse.json({ error: '주문을 찾을 수 없습니다.' }, { status: 404 });
@@ -92,6 +92,19 @@ export async function PATCH(
     update.weight_kg = body.weight_kg !== null && body.weight_kg !== '' && Number.isFinite(w) && w > 0 && w < 100_000 ? w : null;
   }
 
+  // 고객 안내: 내용이 바뀌면 시각을 새로 찍고 알림을 보낸다
+  let noticeChanged = false;
+  if ('customer_notice' in body) {
+    const notice = text(body.customer_notice, 1000);
+    noticeChanged = !!notice && notice !== (current.customer_notice ?? null);
+    update.customer_notice = notice;
+    if (noticeChanged) update.customer_notice_at = now;
+    else if (!notice) update.customer_notice_at = null;
+  }
+  // 운송장은 출고 뒤 한 번 바뀔 수 있다 (대형·여러 상자). 바뀌면 고객에게 알린다
+  const newTracking = update.tracking_number as string | null;
+  const trackingChanged = !!current.tracking_number && !!newTracking && newTracking !== current.tracking_number;
+
   const { data: updated, error } = await admin
     .from('sourcing_orders')
     .update(update)
@@ -114,6 +127,22 @@ export async function PATCH(
       });
       pushSent = result.sent;
     }
+  }
+
+  if (noticeChanged) {
+    const result = await sendPushToUser(updated.user_id, {
+      title: '주문 확인이 필요합니다',
+      body: `주문 ${updated.order_number}에 안내가 등록되었습니다. 주문 상세에서 확인해 주세요.`,
+      url: `/sourcing-orders/${updated.id}`,
+    });
+    pushSent += result.sent;
+  } else if (trackingChanged) {
+    const result = await sendPushToUser(updated.user_id, {
+      title: '운송장 번호가 변경되었습니다',
+      body: `주문 ${updated.order_number}의 국내 운송장 번호가 바뀌었습니다. 주문 상세에서 확인해 주세요.`,
+      url: `/sourcing-orders/${updated.id}`,
+    });
+    pushSent += result.sent;
   }
 
   return NextResponse.json({ ok: true, pushSent });

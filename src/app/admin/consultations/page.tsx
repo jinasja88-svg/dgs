@@ -182,7 +182,7 @@ export default function AdminConsultationsPage() {
                 <button
                   type="button"
                   onClick={() => router.push(`/admin/chat?c=${r.id}`)}
-                  className="flex-1 min-w-0 text-left px-4 py-3.5 hover:bg-surface/60 transition-colors"
+                  className="flex-1 min-w-0 text-left px-4 py-3.5 hover:bg-surface-soft transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
@@ -239,7 +239,7 @@ export default function AdminConsultationsPage() {
                   disabled={busyId === r.id}
                   aria-label={r.seen ? '안 봄으로 표시' : '봤음으로 표시'}
                   title={r.seen ? '안 봄으로 표시' : '봤음으로 표시'}
-                  className="flex-shrink-0 w-12 flex items-center justify-center border-l border-border-light text-text-tertiary hover:text-text-primary hover:bg-surface/60 disabled:opacity-40 transition-colors"
+                  className="flex-shrink-0 w-12 flex items-center justify-center border-l border-border-light text-text-tertiary hover:text-text-primary hover:bg-surface-soft disabled:opacity-40 transition-colors"
                 >
                   {r.seen ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>

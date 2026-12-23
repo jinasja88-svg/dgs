@@ -6,7 +6,7 @@ export default function TermsPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-2xl sm:text-3xl font-bold text-text-primary mb-2">이용약관</h1>
-      <p className="text-sm text-text-tertiary mb-8">시행일: 2026년 4월 13일</p>
+      <p className="text-sm text-text-tertiary mb-8">시행일: 2026년 4월 13일 · 최근 개정: 2026년 12월 23일</p>
       <div className="bg-white border border-border rounded-[var(--radius-lg)] p-5 sm:p-8 text-sm text-text-secondary leading-relaxed space-y-8">
 
         {/* 제1조 */}
@@ -98,86 +98,48 @@ export default function TermsPage() {
           <h2 className="text-lg font-semibold text-text-primary mb-3">제5조 (수수료 및 비용)</h2>
           <p>서비스 이용에 따른 수수료 및 비용 구조는 다음과 같습니다.</p>
 
-          <h3 className="font-semibold text-text-primary mt-4 mb-2">1. 구매대행 수수료</h3>
-          <p className="mb-2">상품 결제 금액(원화 기준)에 따라 아래의 차등 수수료율이 적용됩니다.</p>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse border border-border text-sm mt-2">
-              <thead>
-                <tr className="bg-surface-strong">
-                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">상품 금액 (원화 기준)</th>
-                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">수수료율</th>
-                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">비고</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border border-border px-4 py-2">~50,000원</td>
-                  <td className="border border-border px-4 py-2">10%</td>
-                  <td className="border border-border px-4 py-2">최소 수수료 3,000원</td>
-                </tr>
-                <tr className="bg-surface-soft">
-                  <td className="border border-border px-4 py-2">50,001원 ~ 200,000원</td>
-                  <td className="border border-border px-4 py-2">8%</td>
-                  <td className="border border-border px-4 py-2"></td>
-                </tr>
-                <tr>
-                  <td className="border border-border px-4 py-2">200,001원 ~ 500,000원</td>
-                  <td className="border border-border px-4 py-2">7%</td>
-                  <td className="border border-border px-4 py-2"></td>
-                </tr>
-                <tr className="bg-surface-soft">
-                  <td className="border border-border px-4 py-2">500,001원 이상</td>
-                  <td className="border border-border px-4 py-2">5%</td>
-                  <td className="border border-border px-4 py-2"></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h3 className="font-semibold text-text-primary mt-4 mb-2">2. 환율</h3>
+          <h3 className="text-base font-semibold text-text-primary mt-4 mb-2">1. 상품 금액과 구매대행 수수료</h3>
           <p>
-            상품 가격은 실시간 CNY/KRW 환율을 기반으로 원화로 환산되며, 회사는 환율 마진을 일체 부과하지 않습니다(환율 마진 0%). 표시되는 환율은 주문 시점의 실시간 환율이 적용됩니다.
+            서비스에 표시되는 상품 단가는 1688 판매가를 원화로 환산한 금액에 회사의 구매대행 수수료를 더한 금액입니다. 이용자는 주문 전에 상품 페이지, 장바구니, 주문서에서 최종 결제 금액을 확인할 수 있으며, 표시된 금액 외에 구매대행 수수료를 따로 청구하지 않습니다.
           </p>
 
-          <h3 className="font-semibold text-text-primary mt-4 mb-2">3. 국제배송비</h3>
-          <p className="mb-2">국제배송비는 실제 중량을 기준으로 아래와 같이 부과됩니다. 배송비는 물류 파트너사의 요금 변동에 따라 변경될 수 있습니다.</p>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse border border-border text-sm mt-2">
-              <thead>
-                <tr className="bg-surface-strong">
-                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">중량 구간</th>
-                  <th className="border border-border px-4 py-2 text-left whitespace-nowrap font-semibold">배송비</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border border-border px-4 py-2">~1kg</td>
-                  <td className="border border-border px-4 py-2">9,000원</td>
-                </tr>
-                <tr className="bg-surface-soft">
-                  <td className="border border-border px-4 py-2">1kg 초과 ~ 3kg</td>
-                  <td className="border border-border px-4 py-2">13,000원</td>
-                </tr>
-                <tr>
-                  <td className="border border-border px-4 py-2">3kg 초과 ~ 5kg</td>
-                  <td className="border border-border px-4 py-2">16,000원</td>
-                </tr>
-                <tr className="bg-surface-soft">
-                  <td className="border border-border px-4 py-2">5kg 초과 ~ 10kg</td>
-                  <td className="border border-border px-4 py-2">22,000원</td>
-                </tr>
-                <tr>
-                  <td className="border border-border px-4 py-2">10kg 초과 ~ 20kg</td>
-                  <td className="border border-border px-4 py-2">35,000원</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-2 text-xs text-text-tertiary">※ 부피 중량이 실중량보다 큰 경우 부피 중량이 적용될 수 있습니다.</p>
-
-          <h3 className="font-semibold text-text-primary mt-4 mb-2">4. 관세 및 부가가치세</h3>
+          <h3 className="text-base font-semibold text-text-primary mt-4 mb-2">2. 환율</h3>
           <p>
-            물품 가격이 미화 $150를 초과하는 경우 관세(8~13%, 품목에 따라 상이) 및 부가가치세(10%)가 부과되며, 이는 이용자가 부담합니다. 통관을 위해 이용자의 개인통관고유부호가 반드시 필요하며, 주문 시 정확한 개인통관고유부호를 입력하여야 합니다. 개인통관고유부호는 관세청 홈페이지(unipass.customs.go.kr)에서 발급받을 수 있습니다.
+            상품 가격은 CNY/KRW 환율을 기준으로 원화로 환산하여 표시하며, 주문 시점에 표시된 금액으로 결제됩니다. 결제 이후의 환율 변동은 결제 금액에 영향을 주지 않습니다.
+          </p>
+
+          <h3 className="text-base font-semibold text-text-primary mt-4 mb-2">3. 국내 배송비</h3>
+          <p>
+            통관 후 이용자의 배송지까지 가는 국내 배송비는 주문 시 상품 금액과 함께 결제합니다. 기본 3,000원이며, 제주 및 도서산간 지역은 3,000원이 추가됩니다.
+          </p>
+
+          <h3 className="text-base font-semibold text-text-primary mt-4 mb-2">4. 국제운송비 및 통관비</h3>
+          <ol className="list-decimal pl-5 space-y-2">
+            <li>
+              국제운송비와 통관비는 주문 시 결제 금액에 포함되지 않습니다. 상품이 중국 물류센터에 입고되어 실제 무게와 부피가 확인되면 회사가 견적을 주문 상세 화면에 안내하고, 이용자가 이를 결제한 뒤 상품이 출고됩니다.
+            </li>
+            <li>
+              이용자는 주문 시 국제 배송 방식(해운 또는 항공)을 선택합니다. 중국 출고 후 수령까지 해운은 약 7~15일, 항공은 약 2~5일이 걸리며, 통관 사정 등에 따라 달라질 수 있습니다.
+            </li>
+            <li>
+              무게 4kg 미만이고 세 변의 합이 80cm 이내인 상자에는 부피 무게 할증이 붙지 않습니다. 이를 넘는 경우 실제 무게와 부피 무게 중 큰 쪽을 기준으로 운송비가 정해질 수 있습니다.
+            </li>
+            <li>
+              견적을 안내한 날부터 30일 안에 국제운송비를 결제하지 않으면 물류센터 보관 기한이 끝나 상품이 폐기될 수 있으며, 이 경우 이미 구매가 이루어진 상품 금액은 환불되지 않습니다. 회사는 기한이 지나기 전에 이용자에게 이를 알립니다.
+            </li>
+            <li>
+              국제운송비는 물류 파트너사의 요금에 따라 정해지며, 결제가 완료된 견적 금액은 변경되지 않습니다.
+            </li>
+          </ol>
+
+          <h3 className="text-base font-semibold text-text-primary mt-4 mb-2">5. 관세 및 부가가치세</h3>
+          <p>
+            수입 통관 과정에서 관세(품목에 따라 상이), 부가가치세(10%) 등 세금이 부과될 수 있으며, 이는 이용자가 부담합니다. 이용자는 통관에 필요한 정보(사업자등록번호 또는 개인통관고유부호 등)를 회사가 요청하면 정확하게 제공하여야 합니다. 개인통관고유부호는 관세청 홈페이지(unipass.customs.go.kr)에서 발급받을 수 있습니다.
+          </p>
+
+          <h3 className="text-base font-semibold text-text-primary mt-4 mb-2">6. 구매 및 배송이 불가능한 상품</h3>
+          <p>
+            관세법 등 법령상 수입이 제한되는 상품과 물류 파트너사가 취급하지 않는 상품(지식재산권 침해 상품, 성분을 확인할 수 없는 상품, 살아 있는 식물·씨앗, 희귀 동식물 및 천연 원료 제품, 배터리 제품, 드론 등)은 구매대행이 불가능합니다. 주문 후 이에 해당하는 것으로 확인되면 회사는 주문을 취소하고, 구매 전이면 전액을, 구매 후이면 회수 가능한 금액을 환불합니다. 전기용품, 어린이 제품, 식품, 화장품 등 인증·신고가 필요한 상품의 인증 및 신고 의무는 이를 수입·판매하는 이용자에게 있습니다.
           </p>
         </section>
 
@@ -192,13 +154,13 @@ export default function TermsPage() {
               결제는 PortOne(포트원) 결제 시스템을 통한 신용카드 및 체크카드로 가능하며, 결제 완료 시점에 주문이 확정됩니다.
             </li>
             <li>
-              결제 금액에는 상품 가격(원화 환산), 구매대행 수수료, 국제배송비가 포함됩니다. 관세 및 부가가치세는 통관 시 별도로 부과될 수 있습니다.
+              결제는 두 번에 나누어 이루어집니다. 주문 시에는 상품 금액(구매대행 수수료 포함)과 국내 배송비를, 상품이 중국 물류센터에 입고된 뒤에는 제5조에 따른 국제운송비 및 통관비를 결제합니다. 관세 및 부가가치세는 통관 시 별도로 부과될 수 있습니다.
             </li>
             <li>
               결제가 완료되지 않은 주문은 주문 생성 시점으로부터 30분 후 자동으로 취소됩니다.
             </li>
             <li>
-              회사는 주문 접수 후 합리적인 기간 내에 1688 플랫폼에서 해당 상품의 구매를 진행합니다. 다만, 품절, 가격 변동, 판매자 사정 등으로 구매가 불가능한 경우 이용자에게 즉시 통보하고 전액 환불합니다.
+              회사는 주문 접수 후 합리적인 기간 내에 1688 플랫폼에서 해당 상품의 구매를 진행합니다. 다만, 품절, 가격 변동, 옵션 변경, 판매자 사정 등으로 주문한 대로 구매할 수 없는 경우 이용자에게 즉시 알리고, 이용자의 선택에 따라 대체 상품으로 진행하거나 해당 금액을 전액 환불합니다.
             </li>
           </ol>
         </section>
@@ -243,7 +205,7 @@ export default function TermsPage() {
               1688 판매자에게 구매가 완료된 이후(구매 진행중 상태 이후)에는 이용자의 단순 변심에 의한 환불이 불가능합니다.
             </li>
             <li>
-              구매대행 수수료는 1688 구매가 진행되기 전(결제 완료 상태)에 취소된 경우에만 환불됩니다. 구매가 진행된 이후에는 이미 대행 서비스가 이행된 것으로 보아 수수료를 환불하지 않습니다.
+              상품 금액에 포함된 구매대행 수수료는 1688 구매가 진행되기 전(결제 완료 상태)에 취소된 경우에만 환불됩니다. 구매가 진행된 이후에는 이미 대행 서비스가 이행된 것으로 보아 수수료를 환불하지 않습니다.
             </li>
             <li>
               회사의 귀책사유로 인한 취소의 경우, 결제 금액 전액(수수료 포함)을 환불합니다.
@@ -412,6 +374,7 @@ export default function TermsPage() {
           <ol className="list-decimal pl-5 space-y-2">
             <li>본 약관은 2026년 4월 13일부터 시행합니다.</li>
             <li>본 약관 시행 이전에 가입한 회원에게도 본 약관이 적용됩니다.</li>
+            <li>2026년 12월 23일 개정: 제5조(수수료 및 비용)와 제6조(주문 및 결제)에 국제운송비 견적 결제 절차와 구매·배송 불가 상품을 반영하였습니다.</li>
           </ol>
         </section>
 

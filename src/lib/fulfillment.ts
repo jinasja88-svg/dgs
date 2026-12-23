@@ -122,6 +122,17 @@ export const INTL_QUOTE_PAYMENT_DAYS = 30;
 /** 부피 무게 할증이 붙지 않는 기준 (파트너 안내) */
 export const VOLUME_SURCHARGE_FREE = '무게 4kg 미만이고 세 변의 합이 80cm 이내인 상자는 부피 할증이 없습니다.';
 
+/** 파트너 물류센터 보관 기한(일). 지나면 자동 폐기된다 — 관리자 화면 참고용 */
+export const PARTNER_STORAGE_DAYS = { unpaid: 30, wrongArrival: 60, stocked: 180 } as const;
+
+/** 관리자가 고객 안내를 쓸 때 고르는 기본 문구 (품절·가격 변동·옵션 변경 시 고객에게 바로 연락한다는 파트너 절차) */
+export const CUSTOMER_NOTICE_TEMPLATES: { label: string; text: string }[] = [
+  { label: '품절', text: '주문하신 상품이 판매자 쪽에서 품절되었습니다. 대체할 상품 링크를 1:1 상담으로 알려 주시면 그 상품으로 진행하고, 원하시면 같은 상품을 다른 판매자에게서 찾아보거나 환불해 드립니다.' },
+  { label: '가격 변동', text: '판매자가 상품 가격을 변경해 주문 금액과 차이가 생겼습니다. 변경된 금액으로 진행할지, 취소하고 환불받을지 1:1 상담으로 알려 주세요.' },
+  { label: '옵션 변경', text: '주문하신 옵션을 판매자가 더 이상 판매하지 않습니다. 다른 옵션으로 바꿀지, 취소하고 환불받을지 1:1 상담으로 알려 주세요.' },
+  { label: '운송장 변경', text: '화물이 여러 상자로 나뉘어 국내 운송장 번호가 변경되었습니다. 주문 상세의 운송장 번호로 조회해 주세요.' },
+];
+
 const INTL_PAYMENT_SUFFIX = '-INTL';
 
 /** 국제운송비 결제의 포트원 paymentId. 상품 결제(= 주문번호)와 겹치지 않게 접미사를 붙인다 */
@@ -177,4 +188,15 @@ export function appendStageHistory(history: unknown, step: string, at = new Date
     : [];
   if (list[list.length - 1]?.step === step) return list;
   return [...list, { step, at }].slice(-40);
+}
+
+// ── 고객 응답에서 빼는 내부 값 ────────────────────────────────────────────────
+
+const INTERNAL_ORDER_FIELDS = ['admin_note', 'partner_order_no', 'exported_at', 'intl_payment_key', 'payment_key'] as const;
+
+/** 고객에게 주문을 돌려줄 때 관리자 메모·파트너 주문서 번호·결제 키 같은 내부 값을 뺀다 */
+export function toCustomerOrder<T extends Record<string, unknown>>(order: T): T {
+  const copy: Record<string, unknown> = { ...order };
+  for (const field of INTERNAL_ORDER_FIELDS) delete copy[field];
+  return copy as T;
 }

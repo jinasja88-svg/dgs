@@ -188,6 +188,9 @@ export default function SupportChatWidget() {
     }
   };
 
+  // 관리자 상담 화면은 그 자체가 채팅 화면이라 고객용 버튼이 전송 버튼을 가린다
+  if (pathname?.startsWith('/admin/chat')) return null;
+
   return (
     <>
       {/* 플로팅 버튼 */}

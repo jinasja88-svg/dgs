@@ -904,6 +904,8 @@ export type Database = {
           business_info: Json | null
           cn_tracking_number: string | null
           created_at: string
+          customer_notice: string | null
+          customer_notice_at: string | null
           exported_at: string | null
           fulfillment_stage: string | null
           id: string
@@ -939,6 +941,8 @@ export type Database = {
           business_info?: Json | null
           cn_tracking_number?: string | null
           created_at?: string
+          customer_notice?: string | null
+          customer_notice_at?: string | null
           exported_at?: string | null
           fulfillment_stage?: string | null
           id?: string
@@ -973,6 +977,8 @@ export type Database = {
           business_info?: Json | null
           cn_tracking_number?: string | null
           created_at?: string
+          customer_notice?: string | null
+          customer_notice_at?: string | null
           exported_at?: string | null
           fulfillment_stage?: string | null
           id?: string

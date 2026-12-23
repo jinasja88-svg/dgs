@@ -310,6 +310,15 @@ export default function SourcingOrderDetailPage({ params }: { params: Promise<{ 
             </p>
           </div>
         )}
+        {order.customer_notice && order.status !== 'cancelled' && order.status !== 'delivered' && (
+          <div className="mt-4 p-4 rounded-[var(--radius-md)] bg-warning-5 text-sm" role="status">
+            <p className="font-semibold text-ink">확인이 필요합니다</p>
+            <p className="text-text-secondary mt-1 whitespace-pre-line leading-relaxed">{order.customer_notice}</p>
+            <p className="text-xs text-text-tertiary mt-2">
+              {order.customer_notice_at ? `${formatDate(order.customer_notice_at)} 안내 · ` : ''}화면 오른쪽 아래 상담 버튼으로 답해 주세요.
+            </p>
+          </div>
+        )}
         {order.inspection_result && (
           <div className="mt-4 p-3 bg-surface-soft rounded-[var(--radius-md)] text-sm">
             <span className="text-text-tertiary">검수 결과 </span>

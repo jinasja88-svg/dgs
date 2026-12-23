@@ -83,7 +83,7 @@ function BarChart({ days, valueKey, type, color }: { days: DailyRow[]; valueKey:
             <span className="flex w-full flex-1 items-end">
               <span className={`block w-full rounded-sm ${color} group-hover:opacity-80`} style={{ height: `${val > 0 ? Math.max(height, 4) : 0}%` }} />
             </span>
-            <span className="w-full truncate text-center text-[10px] tabular-nums text-text-tertiary">
+            <span className="whitespace-nowrap text-center text-[10px] tabular-nums text-text-tertiary">
               {i === 0 || day === '01' ? `${Number(m)}/` : ''}
               {Number(day)}
             </span>

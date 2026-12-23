@@ -85,7 +85,7 @@ export default function AdminSettlementPage() {
       <div className="flex items-center gap-3 mb-6">
         <button
           onClick={prevMonth}
-          className="p-1.5 rounded-[var(--radius-md)] border border-border hover:bg-surface transition-colors"
+          className="p-1.5 rounded-[var(--radius-md)] border border-border hover:bg-surface-soft transition-colors"
         >
           <ChevronLeft className="w-4 h-4 text-text-secondary" />
         </button>
@@ -94,7 +94,7 @@ export default function AdminSettlementPage() {
         </span>
         <button
           onClick={nextMonth}
-          className="p-1.5 rounded-[var(--radius-md)] border border-border hover:bg-surface transition-colors"
+          className="p-1.5 rounded-[var(--radius-md)] border border-border hover:bg-surface-soft transition-colors"
         >
           <ChevronRight className="w-4 h-4 text-text-secondary" />
         </button>
@@ -138,19 +138,19 @@ export default function AdminSettlementPage() {
             <table className="w-full text-sm">
               <thead className="bg-surface-soft">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">상태</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문 수</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">총 금액</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">상태</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">주문 수</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">총 금액</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
                 {Object.entries(data.by_status).map(([status, info]) => (
-                  <tr key={status} className="hover:bg-surface/50">
-                    <td className="px-4 py-3">
+                  <tr key={status} className="hover:bg-surface-soft">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       {getSourcingStatusLabel(status as SourcingOrderStatus)}
                     </td>
-                    <td className="px-4 py-3">{info.count}건</td>
-                    <td className="px-4 py-3">{formatPrice(info.total_krw)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{info.count}건</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatPrice(info.total_krw)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -169,19 +169,19 @@ export default function AdminSettlementPage() {
             <table className="w-full text-sm">
               <thead className="bg-surface-soft">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문번호</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">상품금액</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">수수료</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">날짜</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">주문번호</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">상품금액</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">수수료</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">날짜</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
                 {data.recent_delivered.map((order) => (
-                  <tr key={order.id} className="hover:bg-surface/50">
-                    <td className="px-4 py-3 font-medium">{order.order_number}</td>
-                    <td className="px-4 py-3">{formatPrice(order.total_krw)}</td>
-                    <td className="px-4 py-3">{formatPrice(order.service_fee)}</td>
-                    <td className="px-4 py-3 text-text-tertiary">{formatDate(order.created_at)}</td>
+                  <tr key={order.id} className="hover:bg-surface-soft">
+                    <td className="px-4 py-3 whitespace-nowrap font-medium">{order.order_number}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatPrice(order.total_krw)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatPrice(order.service_fee)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-text-tertiary">{formatDate(order.created_at)}</td>
                   </tr>
                 ))}
               </tbody>

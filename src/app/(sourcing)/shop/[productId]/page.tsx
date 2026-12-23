@@ -985,7 +985,7 @@ function RatingsSection({ productId }: { productId: string }) {
           ) : (
             <div className="divide-y divide-border-light">
               {avg1688 && (
-                <div className="px-4 py-3 flex items-center gap-1.5 bg-surface/50">
+                <div className="px-4 py-3 flex items-center gap-1.5 bg-surface-soft">
                   <Star className="w-4 h-4 text-warning fill-warning" />
                   <span className="text-sm font-semibold text-text-primary">{avg1688}</span>
                   <span className="text-xs text-text-tertiary">/ 5.0 · {ratings.length}건</span>
@@ -1052,7 +1052,7 @@ function RatingsSection({ productId }: { productId: string }) {
           ) : (
             <div className="divide-y divide-border-light">
               {avgSite && (
-                <div className="px-4 py-3 flex items-center gap-1.5 bg-surface/50">
+                <div className="px-4 py-3 flex items-center gap-1.5 bg-surface-soft">
                   <Star className="w-4 h-4 text-warning fill-warning" />
                   <span className="text-sm font-semibold text-text-primary">{avgSite}</span>
                   <span className="text-xs text-text-tertiary">/ 5.0 · {siteReviews.length}건</span>

@@ -123,7 +123,7 @@ export default function DetailGeneratorPage() {
   const isGenerating = step === 'fetching' || step === 'generating';
 
   return (
-    <div className="p-6 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-text-primary">상세페이지 생성</h1>
@@ -133,8 +133,8 @@ export default function DetailGeneratorPage() {
       </div>
 
       {/* URL Input */}
-      <div className="bg-white rounded-[var(--radius-lg)] border border-border-light p-5 mb-6">
-        <form onSubmit={handleGenerate} className="flex gap-3">
+      <div className="bg-white rounded-[var(--radius-lg)] border border-border-light p-4 sm:p-5 mb-6">
+        <form onSubmit={handleGenerate} className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <ExternalLink className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-text-tertiary" />
             <input
@@ -189,9 +189,9 @@ export default function DetailGeneratorPage() {
 
       {/* Empty State */}
       {step === 'idle' && !product && !error && (
-        <div className="bg-white rounded-[var(--radius-lg)] border border-border-light py-20 text-center">
+        <div className="bg-white rounded-[var(--radius-lg)] border border-border-light py-16 sm:py-20 px-4 text-center">
           <Sparkles className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
-          <p className="text-text-secondary font-medium mb-1">상품 URL을 입력해주세요</p>
+          <p className="text-text-secondary font-medium mb-1">상품 URL을 입력해 주세요</p>
           <p className="text-sm text-text-tertiary">
             1688.com 상품 페이지 URL 또는 상품 ID를 입력하면
             <br />

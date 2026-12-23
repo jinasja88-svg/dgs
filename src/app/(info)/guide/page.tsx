@@ -6,7 +6,7 @@ import Breadcrumb from '@/components/ui/Breadcrumb';
 
 export const metadata: Metadata = {
   title: '이용안내 (해외 구매대행)',
-  description: '딸깍소싱 해외 구매대행 이용안내 — 구매대행 수수료, 배송·통관 소요기간, 청약철회·환불 규정 안내',
+  description: '딸깍소싱 해외 구매대행 이용안내 — 결제 금액, 배송·통관 소요기간, 청약철회·환불 규정 안내',
 };
 
 const steps = [
@@ -35,7 +35,7 @@ const steps = [
     icon: CreditCard,
     title: '3. 결제',
     body: [
-      '배송지 정보를 입력하고 결제를 진행합니다. 결제 금액에는 상품가 + 구매대행 수수료 + 국내배송비가 포함됩니다.',
+      '배송지 정보를 입력하고 결제를 진행합니다. 이때 결제하는 금액은 상품 금액 + 국내 배송비이며, 국제운송비는 물류센터 입고 후 따로 결제합니다.',
       '이용약관·개인정보 처리방침에 동의 후 주문이 확정됩니다.',
       '관세·부가세는 통관 시 별도로 부과될 수 있습니다(물품가 미화 $150 초과 시).',
     ],
@@ -61,14 +61,6 @@ const steps = [
       '실시간 상담이 필요하면 우측 하단 고객센터 채팅을 이용하세요.',
     ],
   },
-];
-
-// 구매대행 수수료 (이용약관 제5조와 동일)
-const FEE_TABLE = [
-  { range: '~ 50,000원', rate: '10%', note: '최소 수수료 3,000원' },
-  { range: '50,001 ~ 200,000원', rate: '8%', note: '' },
-  { range: '200,001 ~ 500,000원', rate: '7%', note: '' },
-  { range: '500,001원 이상', rate: '5%', note: '' },
 ];
 
 export default function GuidePage() {
@@ -109,7 +101,7 @@ export default function GuidePage() {
               </a>
             </li>
           ))}
-          <li><a href="#fee" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">구매대행 수수료 안내</a></li>
+          <li><a href="#fee" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">결제 금액 안내</a></li>
           <li><a href="#timeline" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">배송·통관 소요기간</a></li>
           <li><a href="#shipping-fee" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">국내 배송비 안내</a></li>
           <li><a href="#refund" className="inline-flex items-center min-h-9 text-sm text-text-secondary hover:text-primary transition-colors">청약철회·교환·환불 규정</a></li>
@@ -137,40 +129,32 @@ export default function GuidePage() {
           </section>
         ))}
 
-        {/* 구매대행 수수료 */}
+        {/* 결제 금액 */}
         <section id="fee" className="scroll-mt-24">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-10 h-10 bg-primary-5 rounded-xl flex items-center justify-center flex-shrink-0">
               <Percent className="w-5 h-5 text-primary" />
             </div>
-            <h2 className="text-xl font-bold text-text-primary">구매대행 수수료 안내</h2>
+            <h2 className="text-xl font-bold text-text-primary">결제 금액 안내</h2>
           </div>
           <p className="text-sm text-text-secondary mb-3 leading-relaxed">
-            상품 결제 금액(원화 기준)에 따라 아래 구간별 구매대행 수수료가 적용되며, 상품 표시 단가에 포함되어 안내됩니다.
+            결제는 두 번에 나누어 진행됩니다. 화면에 보이는 상품 단가에는 구매대행 수수료가 이미 포함되어 있어, 표시된 금액 외에 수수료를 따로 내지 않습니다.
           </p>
-          <div className="border border-border rounded-[var(--radius-lg)] overflow-x-auto bg-white">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-surface-soft text-text-secondary">
-                  <th className="px-3 sm:px-4 py-2.5 text-left font-semibold whitespace-nowrap">상품 금액(원화)</th>
-                  <th className="px-3 sm:px-4 py-2.5 text-left font-semibold whitespace-nowrap">수수료</th>
-                  <th className="px-3 sm:px-4 py-2.5 text-left font-semibold whitespace-nowrap">비고</th>
-                </tr>
-              </thead>
-              <tbody>
-                {FEE_TABLE.map((r, i) => (
-                  <tr key={i} className="border-t border-border-light">
-                    <td className="px-3 sm:px-4 py-2.5 text-text-secondary whitespace-nowrap">{r.range}</td>
-                    <td className="px-3 sm:px-4 py-2.5 font-semibold text-text-primary whitespace-nowrap">{r.rate}</td>
-                    <td className="px-3 sm:px-4 py-2.5 text-text-tertiary">{r.note}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="border border-border rounded-[var(--radius-lg)] overflow-hidden bg-white divide-y divide-border-light">
+            {[
+              ['1차 · 주문할 때', '상품 금액 + 국내 배송비', '상품 페이지와 주문서에 표시된 금액 그대로 결제합니다.'],
+              ['2차 · 물류센터 입고 후', '국제운송비 · 통관비', '실제 무게와 부피를 잰 뒤 주문 내역에 견적이 올라오면 결제합니다. 결제 후 한국으로 출고됩니다.'],
+            ].map(([when, what, note]) => (
+              <div key={when} className="px-4 py-3.5">
+                <p className="text-xs font-medium text-text-tertiary">{when}</p>
+                <p className="text-sm font-semibold text-text-primary mt-0.5">{what}</p>
+                <p className="text-sm text-text-secondary mt-1 leading-relaxed">{note}</p>
+              </div>
+            ))}
           </div>
           <p className="text-xs text-text-tertiary mt-3 leading-relaxed">
-            ※ 결제 금액 = 상품가(실시간 CNY/KRW 환율 적용) + 구매대행 수수료 + 국내배송비. 환율 마진은 부과하지 않습니다.
-            관세·부가세는 물품가 미화 $150 초과 시 통관 단계에서 별도 부과되며 이용자가 부담합니다.
+            ※ 국제운송비는 무게·부피·배송 방식(해운/항공)에 따라 달라 주문 전에 확정할 수 없습니다.
+            관세·부가세는 통관 단계에서 별도로 부과될 수 있으며 이용자가 부담합니다.
           </p>
         </section>
 

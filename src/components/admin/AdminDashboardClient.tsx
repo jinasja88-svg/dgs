@@ -243,7 +243,7 @@ export default function AdminDashboardClient() {
               </thead>
               <tbody className="divide-y divide-border-light">
                 {recentOrders.map((order) => (
-                  <tr key={order.id} className="hover:bg-surface/50">
+                  <tr key={order.id} className="hover:bg-surface-soft">
                     <td className="px-4 py-3 font-medium whitespace-nowrap">{order.order_number}</td>
                     <td className="px-4 py-3 whitespace-nowrap"><Badge status={order.status} /></td>
                     <td className="px-4 py-3 whitespace-nowrap">{formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}</td>

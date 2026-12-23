@@ -58,7 +58,7 @@ export async function buildCustomerContext(
   const [{ data: orders }, { data: returns }] = await Promise.all([
     admin
       .from('sourcing_orders')
-      .select('id, order_number, status, created_at, updated_at, items, total_krw, shipping_fee, service_fee, tracking_number, fulfillment_stage, shipping_method, intl_shipping_fee, intl_quoted_at, intl_paid_at, inspection_result, inspection_note')
+      .select('id, order_number, status, created_at, updated_at, items, total_krw, shipping_fee, service_fee, tracking_number, fulfillment_stage, shipping_method, intl_shipping_fee, intl_quoted_at, intl_paid_at, inspection_result, inspection_note, customer_notice')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(10),
@@ -103,6 +103,7 @@ export async function buildCustomerContext(
                     }`
               })`
             : ' | 국제운송비 견적 전') +
+          (o.customer_notice ? ` | 담당자가 고객에게 남긴 안내(답변 대기): ${o.customer_notice}` : '') +
           (o.inspection_result
             ? ` | 검수: ${o.inspection_result === 'ok' ? '이상 없음' : '문제 있음'}${o.inspection_note ? ` (${o.inspection_note})` : ''}`
             : '') +

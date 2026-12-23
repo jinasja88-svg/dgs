@@ -34,7 +34,7 @@ function FailContent() {
         </Link>
         <Link
           href="/contact"
-          className="px-6 py-3 border border-border rounded-[var(--radius-md)] font-medium text-text-secondary hover:bg-surface transition-colors"
+          className="px-6 py-3 border border-border rounded-[var(--radius-md)] font-medium text-text-secondary hover:bg-surface-soft transition-colors"
         >
           문의하기
         </Link>

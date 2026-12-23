@@ -18,29 +18,29 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-semibold text-text-primary mb-3">1. 수집하는 개인정보</h2>
           <p>회사는 서비스 제공을 위해 다음과 같은 개인정보를 수집합니다.</p>
 
-          <h3 className="font-medium text-text-primary mt-4 mb-2">가. 필수 수집 항목</h3>
+          <h3 className="text-base font-medium text-text-primary mt-4 mb-2">가. 필수 수집 항목</h3>
           <ul className="list-disc pl-5 space-y-1">
             <li>이메일 주소, 이름 (소셜 로그인(Google, Kakao) 시 해당 플랫폼으로부터 자동 제공)</li>
           </ul>
 
-          <h3 className="font-medium text-text-primary mt-4 mb-2">나. 선택 수집 항목</h3>
+          <h3 className="text-base font-medium text-text-primary mt-4 mb-2">나. 선택 수집 항목</h3>
           <ul className="list-disc pl-5 space-y-1">
             <li>전화번호, 배송지 주소 (소싱 주문 및 배송 처리 시)</li>
           </ul>
 
-          <h3 className="font-medium text-text-primary mt-4 mb-2">다. 결제 정보</h3>
+          <h3 className="text-base font-medium text-text-primary mt-4 mb-2">다. 결제 정보</h3>
           <p>
             신용카드 번호 등 결제 정보는 PG사(결제대행사)를 통해 처리되며, 회사는 카드번호 등 민감
             결제정보를 직접 저장하지 않습니다. 결제 처리에 필요한 최소한의 거래 식별 정보만 보유합니다.
           </p>
 
-          <h3 className="font-medium text-text-primary mt-4 mb-2">라. 자동 수집 항목</h3>
+          <h3 className="text-base font-medium text-text-primary mt-4 mb-2">라. 자동 수집 항목</h3>
           <ul className="list-disc pl-5 space-y-1">
             <li>IP 주소, 쿠키(Cookie), 서비스 이용 기록(접속 로그), 접속 일시</li>
             <li>기기 정보(브라우저 종류, OS 정보, 화면 해상도 등)</li>
           </ul>
 
-          <h3 className="font-medium text-text-primary mt-4 mb-2">마. 수집 방법</h3>
+          <h3 className="text-base font-medium text-text-primary mt-4 mb-2">마. 수집 방법</h3>
           <p>
             소셜 로그인(Google, Kakao) 연동을 통한 자동 수집, 서비스 이용 과정에서 이용자의 직접 입력,
             웹사이트 접속 시 쿠키 및 로그를 통한 자동 생성·수집
@@ -203,13 +203,13 @@ export default function PrivacyPage() {
         {/* 7. 쿠키 및 자동수집 */}
         <section>
           <h2 className="text-lg font-semibold text-text-primary mb-3">7. 쿠키(Cookie) 및 자동 수집 장치의 운영</h2>
-          <h3 className="font-medium text-text-primary mt-3 mb-2">가. 쿠키의 사용 목적</h3>
+          <h3 className="text-base font-medium text-text-primary mt-3 mb-2">가. 쿠키의 사용 목적</h3>
           <ul className="list-disc pl-5 space-y-1">
             <li>로그인 상태 유지 및 세션 관리</li>
             <li>서비스 이용 패턴 분석을 통한 서비스 개선 및 맞춤형 서비스 제공</li>
             <li>보안 강화 및 부정 이용 탐지</li>
           </ul>
-          <h3 className="font-medium text-text-primary mt-4 mb-2">나. 쿠키 설정 거부 방법</h3>
+          <h3 className="text-base font-medium text-text-primary mt-4 mb-2">나. 쿠키 설정 거부 방법</h3>
           <p>
             이용자는 웹 브라우저의 설정을 통해 쿠키의 저장을 거부하거나 삭제할 수 있습니다. 다만,
             쿠키 저장을 거부하는 경우 로그인이 필요한 일부 서비스의 이용에 제한이 있을 수 있습니다.

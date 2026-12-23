@@ -6,7 +6,7 @@ import { getDomesticShippingFee } from '@/lib/shipping';
 import { verifyOrderItemPrices, OrderPriceError } from '@/lib/sourcing/order-pricing';
 import { isValidProductId } from '@/lib/sourcing/product-id';
 import { ORDERS_PAUSED, ORDERS_PAUSED_MESSAGE } from '@/lib/ordering';
-import { isShippingMethod } from '@/lib/fulfillment';
+import { isShippingMethod, toCustomerOrder } from '@/lib/fulfillment';
 import type { BusinessInfo } from '@/types';
 
 const MAX_ORDER_ITEMS = 50; // 장바구니 최대 종수와 동일
@@ -39,7 +39,7 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json(data);
+  return NextResponse.json((data ?? []).map(toCustomerOrder));
 }
 
 export async function POST(request: NextRequest) {

@@ -320,10 +320,10 @@ export default function CoupangPage() {
   const catLabels = ['1차', '2차', '3차', '4차'];
 
   return (
-    <div className="max-w-full px-4 py-6 md:px-6">
+    <div className="max-w-full px-4 py-6 sm:px-6 lg:px-8">
       {/* 헤더 */}
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-text-primary">쿠팡 소싱 분석기</h1>
+        <h1 className="text-2xl font-bold text-text-primary">쿠팡 소싱 분석기</h1>
         <p className="text-sm text-text-secondary mt-1">
           쿠팡에서 잘 팔리는 상품을 찾고, 1688에서 소싱하세요
           {data?.total ? ` · 총 ${fmtNum(data.total)}개` : ''}
@@ -350,14 +350,14 @@ export default function CoupangPage() {
         </div>
 
         {/* 캐스케이드 카테고리 */}
-        <div className="flex flex-wrap gap-2 items-center text-sm">
+        <div className="grid grid-cols-2 gap-2 text-sm sm:flex sm:flex-wrap sm:items-center">
           {[0, 1, 2, 3].map((lvl) => (
             <select
               key={lvl}
               value={cat[lvl]}
               onChange={(e) => handleCatChange(lvl, e.target.value)}
               disabled={lvl > 0 && !cat[lvl - 1]}
-              className="px-3 py-1.5 border border-border-light rounded-[var(--radius-md)] text-sm bg-white disabled:opacity-40"
+              className="w-full min-w-0 sm:w-auto px-3 py-1.5 border border-border-light rounded-[var(--radius-md)] text-sm bg-white disabled:opacity-40"
             >
               <option value="">{catLabels[lvl]} 전체</option>
               {catOptions[lvl].map((n) => (
@@ -574,7 +574,7 @@ export default function CoupangPage() {
                 const keywords = [p.main_keyword, p.sub_keyword1, p.sub_keyword2].filter(Boolean) as string[];
 
                 return (
-                  <tr key={p.id} className="border-b border-border-light hover:bg-surface/50 transition-colors">
+                  <tr key={p.id} className="border-b border-border-light hover:bg-surface-soft transition-colors">
                     <td className="px-2 py-2 text-center">
                       <button
                         onClick={() => toggleFav(p.id)}

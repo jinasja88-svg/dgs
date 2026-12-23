@@ -119,17 +119,17 @@ export default function AdminNoticesPage() {
             <table className="w-full text-sm">
               <thead className="bg-surface-soft">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">제목</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">고정 여부</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">날짜</th>
-                  <th className="px-4 py-3 text-right font-medium text-text-tertiary">관리</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">제목</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">고정 여부</th>
+                  <th className="hidden sm:table-cell px-4 py-3 whitespace-nowrap text-left font-medium text-text-tertiary">날짜</th>
+                  <th className="px-4 py-3 whitespace-nowrap text-right font-medium text-text-tertiary">관리</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
                 {notices.map((notice) => (
-                  <tr key={notice.id} className="hover:bg-surface/50">
-                    <td className="px-4 py-3 font-medium">{notice.title}</td>
-                    <td className="px-4 py-3">
+                  <tr key={notice.id} className="hover:bg-surface-soft">
+                    <td className="px-4 py-3 font-medium min-w-[8rem]">{notice.title}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
                       {notice.is_pinned ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-5 text-primary">
                           📌 고정
@@ -138,8 +138,8 @@ export default function AdminNoticesPage() {
                         <span className="text-text-tertiary">-</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-text-tertiary">{formatDate(notice.created_at)}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="hidden sm:table-cell px-4 py-3 text-text-tertiary whitespace-nowrap">{formatDate(notice.created_at)}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-2">
                         <Button
                           size="sm"

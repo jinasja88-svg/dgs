@@ -42,7 +42,7 @@ export default function AdminOrdersPage() {
               </thead>
               <tbody className="divide-y divide-border-light">
                 {orders.map((order) => (
-                  <tr key={order.id} className="hover:bg-surface/50">
+                  <tr key={order.id} className="hover:bg-surface-soft">
                     <td className="px-4 py-3 font-medium">{order.order_number}</td>
                     <td className="px-4 py-3"><Badge status={order.status} /></td>
                     <td className="px-4 py-3">{formatPrice(order.total_amount)}</td>

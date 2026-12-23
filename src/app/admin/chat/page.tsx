@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Send, MessagesSquare, Bot, AlertTriangle } from 'lucide-react';
+import { Send, MessagesSquare, Bot, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { announceAdminUnseen } from '@/lib/use-admin-unseen';
 import { mergeChatMessages } from '@/lib/support-chat';
@@ -164,9 +164,9 @@ export default function AdminChatPage() {
         관리자가 답하면 그 대화의 AI는 1시간 동안 멈춥니다.
       </p>
 
-      <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] gap-4 h-[calc(100vh-220px)] min-h-[420px]">
-        {/* 대화 목록 */}
-        <div className="bg-white border border-border rounded-[var(--radius-lg)] overflow-y-auto">
+      <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] gap-4 h-[calc(100dvh-var(--mobile-bottom-nav-height)-var(--safe-area-bottom)-260px)] md:h-[calc(100vh-220px)] min-h-[420px]">
+        {/* 대화 목록 — 모바일에서는 대화를 고르면 목록 대신 대화가 보인다 */}
+        <div className={cn('bg-white border border-border rounded-[var(--radius-lg)] overflow-y-auto', selectedId && 'hidden md:block')}>
           {conversations.length === 0 ? (
             <p className="text-sm text-text-tertiary text-center py-10">아직 문의가 없습니다.</p>
           ) : (
@@ -175,7 +175,7 @@ export default function AdminChatPage() {
                 key={c.id}
                 onClick={() => { setSelectedId(c.id); setMessages([]); }}
                 className={cn(
-                  'w-full text-left px-4 py-3 border-b border-border-light hover:bg-surface transition-colors',
+                  'w-full text-left px-4 py-3 border-b border-border-light hover:bg-surface-soft transition-colors',
                   selectedId === c.id && 'bg-primary-5'
                 )}
               >
@@ -215,17 +215,25 @@ export default function AdminChatPage() {
         </div>
 
         {/* 메시지 스레드 */}
-        <div className="bg-white border border-border rounded-[var(--radius-lg)] flex flex-col overflow-hidden">
+        <div className={cn('bg-white border border-border rounded-[var(--radius-lg)] flex-col overflow-hidden', selectedId ? 'flex' : 'hidden md:flex')}>
           {!selectedId ? (
             <div className="flex-1 flex flex-col items-center justify-center text-text-tertiary gap-2">
               <MessagesSquare className="w-8 h-8" />
-              <p className="text-sm">왼쪽에서 대화를 선택하세요.</p>
+              <p className="text-sm">목록에서 대화를 선택하세요.</p>
             </div>
           ) : (
             <>
               <div className="border-b border-border px-4 py-3 bg-white flex-shrink-0">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedId(null); setMessages([]); }}
+                    aria-label="대화 목록으로"
+                    className="md:hidden -ml-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-surface-soft"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-text-primary truncate">
                       {selectedConversation ? label(selectedConversation) : '고객 대화'}
                     </p>
@@ -302,7 +310,7 @@ export default function AdminChatPage() {
                       )}
                       <div
                         className={cn(
-                          'max-w-[70%] px-3 py-2 rounded-[var(--radius-md)] text-sm whitespace-pre-wrap break-words',
+                          'max-w-[85%] md:max-w-[70%] px-3 py-2 rounded-[var(--radius-md)] text-sm whitespace-pre-wrap break-words',
                           m.sender === 'admin' && 'bg-primary text-white rounded-br-sm',
                           m.sender === 'ai' && 'bg-primary-5 text-ink border border-primary/20 rounded-br-sm',
                           m.sender === 'user' && 'bg-surface-strong text-ink rounded-bl-sm'

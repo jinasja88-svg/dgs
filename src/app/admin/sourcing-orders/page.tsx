@@ -10,6 +10,8 @@ import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import { formatPrice, formatDate, getSourcingStatusLabel } from '@/lib/utils';
 import {
+  CUSTOMER_NOTICE_TEMPLATES,
+  PARTNER_STORAGE_DAYS,
   PROGRESS_OPTIONS,
   SHIPPING_METHODS,
   getProgressLabel,
@@ -62,6 +64,7 @@ export default function AdminSourcingOrdersPage() {
   const [inspectionResult, setInspectionResult] = useState<'' | 'ok' | 'issue'>('');
   const [inspectionNote, setInspectionNote] = useState('');
   const [adminNote, setAdminNote] = useState('');
+  const [customerNotice, setCustomerNotice] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
   const loadOrders = useCallback(async () => {
@@ -99,6 +102,7 @@ export default function AdminSourcingOrdersPage() {
     setInspectionResult(order.inspection_result || '');
     setInspectionNote(order.inspection_note || '');
     setAdminNote(order.admin_note || '');
+    setCustomerNotice(order.customer_notice || '');
   };
 
   const handleUpdate = async () => {
@@ -120,6 +124,7 @@ export default function AdminSourcingOrdersPage() {
         inspection_result: inspectionResult || null,
         inspection_note: inspectionNote,
         admin_note: adminNote,
+        customer_notice: customerNotice,
       }),
     }).catch(() => null);
 
@@ -259,17 +264,17 @@ export default function AdminSourcingOrdersPage() {
       ) : (
         <div className="bg-white rounded-[var(--radius-lg)] shadow-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[860px]">
+            <table className="w-full text-sm min-w-[960px]">
               <thead className="bg-surface-soft">
                 <tr>
                   <th className="px-3 py-3 w-10"><span className="sr-only">선택</span></th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문번호</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">진행 단계</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">상품 결제</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">국제운송비</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">주문일</th>
-                  <th className="px-4 py-3 text-left font-medium text-text-tertiary">국내 운송장</th>
-                  <th className="px-4 py-3 text-right font-medium text-text-tertiary">관리</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">주문번호</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">진행 단계</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">상품 결제</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">국제운송비</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">주문일</th>
+                  <th className="px-4 py-3 text-left font-medium text-text-tertiary whitespace-nowrap">국내 운송장</th>
+                  <th className="px-4 py-3 text-right font-medium text-text-tertiary whitespace-nowrap">관리</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
@@ -277,7 +282,7 @@ export default function AdminSourcingOrdersPage() {
                   const exportable = order.status !== 'pending' && order.status !== 'cancelled';
                   const todo = nextAction(order);
                   return (
-                    <tr key={order.id} className="hover:bg-surface/50">
+                    <tr key={order.id} className="hover:bg-surface-soft">
                       <td className="px-3 py-3">
                         <input
                           type="checkbox"
@@ -302,10 +307,11 @@ export default function AdminSourcingOrdersPage() {
                             <span className="text-xs text-text-secondary">{getProgressLabel(order, getSourcingStatusLabel)}</span>
                           )}
                         </div>
-                        {todo && <p className="text-xs font-medium text-primary-active mt-1">{todo}</p>}
+                        {todo && <p className="text-xs font-medium text-primary-active mt-1 whitespace-nowrap">{todo}</p>}
+                        {order.customer_notice && <p className="text-xs text-text-tertiary mt-1 whitespace-nowrap">고객 안내 등록됨</p>}
                       </td>
-                      <td className="px-4 py-3">{formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">{formatPrice(order.total_krw + order.service_fee + order.shipping_fee)}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
                         {typeof order.intl_shipping_fee === 'number' && order.intl_shipping_fee > 0 ? (
                           <>
                             {formatPrice(order.intl_shipping_fee)}
@@ -318,7 +324,7 @@ export default function AdminSourcingOrdersPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-text-tertiary whitespace-nowrap">{formatDate(order.created_at)}</td>
-                      <td className="px-4 py-3 text-text-tertiary">{order.tracking_number || '-'}</td>
+                      <td className="px-4 py-3 text-text-tertiary whitespace-nowrap">{order.tracking_number || '-'}</td>
                       <td className="px-4 py-3 text-right">
                         <Button size="sm" variant="tertiary" onClick={() => openEditModal(order)}>
                           관리
@@ -412,7 +418,7 @@ export default function AdminSourcingOrdersPage() {
 
             {/* 진행 */}
             <div>
-              <label htmlFor="order-progress" className="text-sm font-medium text-text-primary mb-1.5 block">진행 단계</label>
+              <label htmlFor="order-progress" className="text-sm font-medium text-muted mb-1.5 block">진행 단계</label>
               <select id="order-progress" value={progress} onChange={(e) => setProgress(e.target.value)} className={FIELD_CLASS}>
                 {PROGRESS_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -437,7 +443,7 @@ export default function AdminSourcingOrdersPage() {
                 placeholder="판매자가 보낸 택배 번호"
               />
               <div>
-                <label htmlFor="order-method" className="text-sm font-medium text-text-primary mb-1.5 block">국제 배송 방식</label>
+                <label htmlFor="order-method" className="text-sm font-medium text-muted mb-1.5 block">국제 배송 방식</label>
                 <select
                   id="order-method"
                   value={shippingMethod}
@@ -461,7 +467,7 @@ export default function AdminSourcingOrdersPage() {
             {/* 검수 */}
             <div className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-4">
               <div>
-                <label htmlFor="order-inspection" className="text-sm font-medium text-text-primary mb-1.5 block">검수 결과</label>
+                <label htmlFor="order-inspection" className="text-sm font-medium text-muted mb-1.5 block">검수 결과</label>
                 <select
                   id="order-inspection"
                   value={inspectionResult}
@@ -506,7 +512,43 @@ export default function AdminSourcingOrdersPage() {
             />
 
             <div>
-              <label htmlFor="order-note" className="text-sm font-medium text-text-primary mb-1.5 block">관리자 메모 (내부용)</label>
+              <label htmlFor="order-customer-notice" className="text-sm font-medium text-muted mb-1.5 block">
+                고객 안내 (고객에게 보이고 알림이 갑니다)
+              </label>
+              <div className="flex flex-wrap gap-2 mb-2">
+                {CUSTOMER_NOTICE_TEMPLATES.map((t) => (
+                  <button
+                    key={t.label}
+                    type="button"
+                    onClick={() => setCustomerNotice(t.text)}
+                    className="px-3 py-1.5 text-xs font-medium rounded-full border border-border text-text-secondary hover:border-primary hover:text-primary transition-colors"
+                  >
+                    {t.label}
+                  </button>
+                ))}
+                {customerNotice && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomerNotice('')}
+                    className="px-3 py-1.5 text-xs font-medium rounded-full text-text-tertiary hover:text-text-primary transition-colors"
+                  >
+                    안내 지우기
+                  </button>
+                )}
+              </div>
+              <textarea
+                id="order-customer-notice"
+                value={customerNotice}
+                onChange={(e) => setCustomerNotice(e.target.value)}
+                rows={3}
+                maxLength={1000}
+                placeholder="품절·가격 변동·옵션 변경처럼 고객 확인이 필요한 일을 적어 주세요. 해결되면 지워 주세요."
+                className={`${FIELD_CLASS} resize-none`}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="order-note" className="text-sm font-medium text-muted mb-1.5 block">관리자 메모 (내부용)</label>
               <textarea
                 id="order-note"
                 value={adminNote}
@@ -515,6 +557,11 @@ export default function AdminSourcingOrdersPage() {
                 className={`${FIELD_CLASS} resize-none`}
               />
             </div>
+
+            <p className="text-xs text-text-tertiary leading-relaxed p-3 rounded-[var(--radius-md)] bg-surface-soft">
+              물류센터 보관 기한(지나면 자동 폐기): 미결제·출고 보류 {PARTNER_STORAGE_DAYS.unpaid}일 · 오류 입고 {PARTNER_STORAGE_DAYS.wrongArrival}일 · 재고 등록 {PARTNER_STORAGE_DAYS.stocked}일.
+              국내 운송장은 대형·여러 상자일 때 출고 뒤 한 번 바뀔 수 있습니다. 번호를 고쳐 저장하면 고객에게 알림이 갑니다.
+            </p>
 
             <div className="flex gap-3 justify-end">
               <Button variant="tertiary" onClick={() => setSelectedOrder(null)}>닫기</Button>

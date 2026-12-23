@@ -92,7 +92,7 @@ export default function MyPage() {
           <h2 className="font-semibold text-text-primary truncate">{profile?.name || '사용자'}</h2>
           <p className="text-sm text-text-tertiary truncate">{profile?.email}</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className={`flex items-center gap-3 ${profile?.role === 'admin' ? 'w-full sm:w-auto justify-end' : ''}`}>
           {profile?.role === 'admin' && (
             <Link
               href="/admin"

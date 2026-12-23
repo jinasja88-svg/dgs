@@ -218,7 +218,7 @@ export default function AdminCSPage() {
                   </thead>
                   <tbody className="divide-y divide-border-light">
                     {inquiries.map((inquiry, index) => (
-                      <tr key={inquiry.id} className="hover:bg-surface/50">
+                      <tr key={inquiry.id} className="hover:bg-surface-soft">
                         <td className="px-4 py-3 text-text-tertiary">{index + 1}</td>
                         <td className="px-4 py-3">
                           {inquiry.profile?.name || inquiry.profile?.email || '알수없음'}
@@ -283,7 +283,7 @@ export default function AdminCSPage() {
                   </thead>
                   <tbody className="divide-y divide-border-light">
                     {returns.map((ret, index) => (
-                      <tr key={ret.id} className="hover:bg-surface/50">
+                      <tr key={ret.id} className="hover:bg-surface-soft">
                         <td className="px-4 py-3 text-text-tertiary">{index + 1}</td>
                         <td className="px-4 py-3">
                           {ret.profile?.name || ret.profile?.email || '알수없음'}

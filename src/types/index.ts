@@ -224,6 +224,9 @@ export interface SourcingOrder {
   intl_quoted_at?: string | null;
   intl_paid_at?: string | null;
   exported_at?: string | null;
+  /** 관리자가 남긴 고객 안내 (품절·가격 변동·옵션 변경 등) */
+  customer_notice?: string | null;
+  customer_notice_at?: string | null;
 }
 
 export type SourcingOrderStatus =

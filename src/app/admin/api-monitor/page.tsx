@@ -202,7 +202,7 @@ export default function ApiMonitorPage() {
               </thead>
               <tbody className="divide-y divide-border-light">
                 {errorLogs.map((log, i) => (
-                  <tr key={i} className="hover:bg-surface/50">
+                  <tr key={i} className="hover:bg-surface-soft">
                     <td className="px-4 py-3 text-text-tertiary whitespace-nowrap">{formatDateTime(log.created_at)}</td>
                     <td className="px-4 py-3">
                       <span className="px-2 py-0.5 bg-danger/10 text-danger text-xs rounded-full">

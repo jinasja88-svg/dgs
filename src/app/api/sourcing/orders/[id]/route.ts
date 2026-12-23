@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
+import { toCustomerOrder } from '@/lib/fulfillment';
 
 export async function GET(
   _request: NextRequest,
@@ -27,7 +28,7 @@ export async function GET(
     return NextResponse.json({ error: '주문을 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  return NextResponse.json(data);
+  return NextResponse.json(toCustomerOrder(data));
 }
 
 // 일반 사용자가 변경 가능한 필드 (취소만 허용)
