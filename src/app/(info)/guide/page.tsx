@@ -167,7 +167,7 @@ export default function GuidePage() {
             <h2 className="text-xl font-bold text-text-primary">배송 · 통관 소요기간</h2>
           </div>
           <p className="text-sm text-text-secondary mb-3 leading-relaxed">
-            국제 배송 방식은 주문할 때 고릅니다. 중국 물류센터 출고 후 받으실 때까지 <strong>해운은 7~15일, 항공은 2~5일</strong> 정도 걸리며,
+            국제 배송 방식은 주문할 때 고릅니다. 중국 물류센터 출고 후 받으실 때까지 <strong>해운은 7~15일, 항공은 2~5일</strong> 정도 걸리며(가구·대량 주문은 부피 기준으로 견적하는 대량 화물(LCL)도 고를 수 있습니다),
             여기에 판매자 발송과 입고·검수 기간이 더해집니다. 배송은 아래 순서로 진행됩니다.
           </p>
           <ol className="space-y-2 mb-3">

@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
 
   const { data: orders, error } = await admin
     .from('sourcing_orders')
-    .select('id, order_number, user_id, status, total_krw, service_fee, created_at')
+    .select('id, order_number, user_id, status, total_krw, service_fee, created_at, intl_shipping_fee, intl_paid_at')
     .gte('created_at', start)
     .lte('created_at', end);
 
@@ -37,6 +37,9 @@ export async function GET(request: NextRequest) {
   let total_service_fee = 0;
   let cancelled_krw = 0;
   let delivered_count = 0;
+  // 배송대행사 비용 참고: 결제된(취소·미결제 제외) 주문의 상품 금액과, 결제된 국제운송비
+  let partner_purchase_krw = 0;
+  let partner_intl_krw = 0;
 
   for (const order of rows) {
     const status = order.status ?? 'unknown';
@@ -52,6 +55,8 @@ export async function GET(request: NextRequest) {
 
     if (status === 'cancelled') cancelled_krw += krw;
     if (status === 'delivered') delivered_count += 1;
+    if (status !== 'cancelled' && status !== 'pending') partner_purchase_krw += krw;
+    if (order.intl_paid_at && status !== 'cancelled') partner_intl_krw += order.intl_shipping_fee ?? 0;
   }
 
   // Last 20 delivered orders, newest first
@@ -77,6 +82,8 @@ export async function GET(request: NextRequest) {
       total_service_fee,
       cancelled_krw,
       delivered_count,
+      partner_purchase_krw,
+      partner_intl_krw,
     },
     by_status: byStatus,
     recent_delivered,

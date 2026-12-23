@@ -628,7 +628,7 @@ export default function CheckoutPage() {
             <p className="text-xs text-body mb-3 leading-relaxed">
               중국 물류센터에서 한국까지 오는 방법입니다. 운송비는 입고 후 무게·부피를 확인해 견적으로 안내드립니다.
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="국제 배송 방식">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="국제 배송 방식">
               {(Object.keys(SHIPPING_METHODS) as ShippingMethod[]).map((method) => {
                 const info = SHIPPING_METHODS[method];
                 const selected = shippingMethod === method;
@@ -643,7 +643,7 @@ export default function CheckoutPage() {
                       selected ? 'border-ink bg-surface-soft' : 'border-hairline hover:border-ink'
                     }`}
                   >
-                    <span className="flex items-baseline justify-between gap-2">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-2">
                       <span className="text-sm font-semibold text-ink">{info.label}</span>
                       <span className="text-xs text-body">{info.leadTime}</span>
                     </span>
@@ -709,6 +709,19 @@ export default function CheckoutPage() {
               placeholder="예: 다른 주문과 한 상자로 묶어 주세요 / 원래 상자는 버려도 됩니다"
               className="w-full px-3.5 py-3 border border-hairline rounded-[var(--radius-sm)] text-base text-ink bg-canvas placeholder:text-muted-soft focus:outline-none focus:border-ink resize-none"
             />
+            <div className="flex flex-wrap gap-2 mt-2">
+              {['다른 주문과 합배송해 주세요', '원래 상자는 제거해 주세요'].map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  disabled={requestNote.includes(text)}
+                  onClick={() => setRequestNote((note) => [note.trim(), text].filter(Boolean).join(' / ').slice(0, 500))}
+                  className="min-h-11 px-3 text-xs text-body border border-hairline rounded-full hover:border-ink disabled:opacity-40 transition-colors"
+                >
+                  + {text}
+                </button>
+              ))}
+            </div>
           </section>
 
           {importNotices.length > 0 && (

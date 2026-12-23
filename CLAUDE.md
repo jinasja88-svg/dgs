@@ -107,9 +107,10 @@ The support chat (`SupportChatWidget` → `/api/chat`, admin side `/admin/chat` 
 - **파손 보상** — 파트너는 유료 보험 가입 건이나 포장 보강 부가 서비스를 쓴 건만 운송사에 보상을 청구한다. `import-rules.ts`의 `fragile` 규칙이 유리·도자기 등에 포장 보강 안내를 붙이고 주문서 요청사항 열에 적는다.
 - **국내 택배사** — `domestic_carrier`(cj 기본 / kyungdong / daesin / other, `DOMESTIC_CARRIERS`). 파트너 공지 기준: 세 변 합 160cm↑·한 변 1m↑·20kg↑·마대/이형 포장은 경동·대신택배 착불, 한 변 3m↑은 용달. 관리자가 모달에서 고르면 주문 상세에 택배사 이름과 착불 안내가 나온다(배송 조회 링크는 CJ만). 배송지가 쿠팡 등 물류센터로 보이면(`isWarehouseAddress`) 체크아웃·관리자 모달·주문서에 정식 수입신고 안내가 붙는다.
 - **파트너 사이트** — dongbag.co.kr의 요금표(`/Front/Page/DlvrMny_S.asp?sCenterSeq=5&sDlvrWayCd=2` 해운, `1` 항공)·엑셀 양식(`/Front/Acting/BulkExcel_W.asp`, 샘플·통관품목 목록·부가서비스 목록 내려받기)·이용안내는 회원 로그인 뒤에만 보인다. 요금이나 양식이 바뀌면 요율표, `intl-rates.ts`의 할증 표, `order-sheet.ts`, `customs-items.ts`를 고친다. 공지 글(`Bbs_V.asp?sBbCode=1&sBbsSeq=…`)만 공개.
-- **고객 화면** — 체크아웃에서 국제 배송 방식(`shipping_method`: sea 7~15일 / air 2~5일) 선택, 주문 상세의 `OrderProgress`(5단계 + 현재 세부 단계 + 이력), 국제운송비 결제 카드, 검수 결과, 국내 운송장 배송 조회, "같은 상품 다시 담기".
+- **고객 화면** — 체크아웃에서 국제 배송 방식(`shipping_method`: sea 7~15일 / air 2~5일 / lcl 대량 화물 — `20261224040000_shipping_method_lcl.sql`, 견적은 `quoteLcl()`이 상자 부피(CBM)로 계산, 요율표는 해운·항공만) 선택, 주문 상세의 `OrderProgress`(5단계 + 현재 세부 단계 + 이력), 국제운송비 결제 카드, 검수 결과, 국내 운송장 배송 조회, "같은 상품 다시 담기".
 - **수입 주의 안내** — `src/lib/sourcing/import-rules.ts`: 상품명 키워드로 파트너 취급 불가 품목(배터리·드론·식물·이미테이션·희귀/천연·성분 미확인)과 인증·신고 대상(KC 전기/어린이, 식품용 기구, 식품, 화장품)을 상품 페이지·주문서·관리자 주문 모달·내보낸 주문서에 표시한다. 참고용 안내일 뿐 주문을 막지 않는다.
 - **공급자 실적** — 주문 항목에 `seller_id`(번역 전 판매자명)·`seller_name`을 저장하고, `get_seller_stats` RPC(service role) → `/api/sourcing/seller-stats`가 배송 완료 3건 이상인 공급자만 상품 페이지에 실적을 보여 준다.
+- **파트너 비용** — 견적 계산기의 체크 상자로 구매 수수료(`PARTNER_PURCHASE_FEE_RATE`)를 견적에 넣을 수 있고, 도서산간은 `getRemoteFeeShortfall()`(`src/lib/shipping.ts`, 파트너 추가운임 표)이 주문 때 받은 할증과의 차액을 더한다. `/admin/settlement`에 월별 구매 수수료·제휴 환급 추정치가 나온다.
 - 파트너 조건(구매대행 수수료 등)은 고객 화면과 상담 AI에 노출하지 않는다. 파트너 정책이 바뀌면 `fulfillment.ts`, `import-rules.ts`, `support-ai/knowledge.ts`, 이용약관·가이드를 함께 고친다.
 
 ### Legacy: Direct MTOP Integration (`src/lib/ali1688/`)

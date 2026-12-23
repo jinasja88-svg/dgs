@@ -9,7 +9,7 @@ import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import { formatPrice, formatDate, formatDateShort, getSourcingStatusLabel } from '@/lib/utils';
-import { PARTNER_PURCHASE_FEE_RATE, formatRateLines, parseRateLines, quoteIntlShipping, type IntlRate } from '@/lib/intl-rates';
+import { PARTNER_PURCHASE_FEE_RATE, formatRateLines, parseRateLines, quoteIntlShipping, quoteLcl, type IntlRate } from '@/lib/intl-rates';
 import { getRemoteFeeShortfall } from '@/lib/shipping';
 import {
   CUSTOMER_NOTICE_TEMPLATES,
@@ -267,16 +267,16 @@ export default function AdminSourcingOrdersPage() {
     ? selectedOrder.items.flatMap((item) => getImportNotices({ title: item.title }).map((n) => ({ ...n, item: item.title })))
     : [];
   const intlLocked = !!selectedOrder?.intl_paid_at;
-  const quote = quoteIntlShipping(rates, shippingMethod, Number(weightKg), {
-    width: Number(dims.width),
-    depth: Number(dims.depth),
-    height: Number(dims.height),
-  });
-  const hasRates = rates.some((r) => r.method === shippingMethod);
+  const boxDims = { width: Number(dims.width), depth: Number(dims.depth), height: Number(dims.height) };
+  const isLcl = shippingMethod === 'lcl';
+  const quote = isLcl ? null : quoteIntlShipping(rates, shippingMethod, Number(weightKg), boxDims);
+  const lclQuote = isLcl ? quoteLcl(boxDims) : null;
+  const hasRates = isLcl || rates.some((r) => r.method === shippingMethod);
   // 도서산간: 배송대행사 청구액이 주문 때 받은 할증보다 많으면 차액
   const remoteShortfall = selectedOrder ? getRemoteFeeShortfall(selectedOrder.shipping_address) : 0;
   const purchaseFee = selectedOrder && includePurchaseFee ? Math.round((selectedOrder.total_krw * PARTNER_PURCHASE_FEE_RATE) / 10) * 10 : 0;
-  const quoteTotal = quote && quote.fee !== null ? quote.fee + remoteShortfall + purchaseFee : null;
+  // LCL 은 국내 구간이 화물 착불이라 도서산간 차액을 더하지 않는다
+  const quoteTotal = lclQuote ? lclQuote.fee + purchaseFee : quote && quote.fee !== null ? quote.fee + remoteShortfall + purchaseFee : null;
 
   return (
     <div>
@@ -684,6 +684,10 @@ export default function AdminSourcingOrdersPage() {
                   <p className="min-w-0">
                     {!hasRates
                       ? `${SHIPPING_METHODS[shippingMethod].label} 요율표가 비어 있습니다. 위쪽 "국제운송비 요율표"에 배송대행사 요금을 넣으면 무게로 자동 계산됩니다.`
+                      : isLcl
+                        ? lclQuote
+                          ? `부피 ${lclQuote.cbm}CBM — 운송비 ${formatPrice(lclQuote.freight)} + 중국 내 비용(서류·부두 픽업) ${formatPrice(lclQuote.chinaCosts)} + 사업자통관 수수료 ${formatPrice(lclQuote.customsFee)}${purchaseFee ? ` + 구매 수수료 ${formatPrice(purchaseFee)}` : ''} = ${formatPrice(quoteTotal ?? lclQuote.fee)} · 화·목 출항 단가(부가세 포함) 기준, 국내 화물 운임은 착불`
+                          : '상자 크기(여러 상자면 전체 부피에 해당하는 크기)를 넣으면 CBM 기준으로 계산합니다.'
                       : !quote
                         ? '측정 무게를 넣으면 요율표로 금액을 계산합니다.'
                         : quote.fee === null || quote.baseFee === null

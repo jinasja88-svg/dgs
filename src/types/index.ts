@@ -211,7 +211,7 @@ export interface SourcingOrder {
   fulfillment_stage?: string | null;
   stage_history?: Array<{ step: string; at: string }> | null;
   /** 국제 배송 방식: sea(해운) | air(항공) */
-  shipping_method?: 'sea' | 'air' | null;
+  shipping_method?: 'sea' | 'air' | 'lcl' | null;
   /** 파트너(배송대행) 주문서 번호 */
   partner_order_no?: string | null;
   /** 중국 내 택배 트래킹 번호 */

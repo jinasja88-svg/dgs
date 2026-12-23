@@ -94,6 +94,33 @@ export function quoteIntlShipping(rates: IntlRate[], method: 'sea' | 'air', actu
   };
 }
 
+/**
+ * LCL(대량 화물) 견적 — 파트너 "LCL비용안내" 기준.
+ * 0.5CBM 까지와 1CBM 까지는 정액, 1CBM 을 넘으면 CBM × 1CBM 비용. 출항 요일에 따라 단가가 달라 높은 쪽(화·목)을 쓴다.
+ * 표 금액은 부가세 별도라 10% 를 더한다. 중국 내 비용: 서류 20,000원 + 부두 픽업 5CBM 당 18,000원.
+ * 국내 구간 화물 운임(착불)과 관·부가세는 들어 있지 않다.
+ */
+export const LCL_RATE = { halfCbm: 52000, perCbm: 104000, document: 20000, pickupPer5Cbm: 18000, customs: 33000, vat: 0.1 } as const;
+
+export interface LclQuote {
+  cbm: number;
+  freight: number;
+  chinaCosts: number;
+  customsFee: number;
+  fee: number;
+}
+
+export function quoteLcl(dims?: Dimensions | null): LclQuote | null {
+  if (!dims || !(dims.width > 0 && dims.depth > 0 && dims.height > 0)) return null;
+  const cbm = Math.round(((dims.width * dims.depth * dims.height) / 1_000_000) * 1000) / 1000;
+  if (!(cbm > 0)) return null;
+  const base = cbm <= 0.5 ? LCL_RATE.halfCbm : cbm <= 1 ? LCL_RATE.perCbm : cbm * LCL_RATE.perCbm;
+  const withVat = (n: number) => Math.round((n * (1 + LCL_RATE.vat)) / 10) * 10;
+  const freight = withVat(base);
+  const chinaCosts = withVat(LCL_RATE.document + Math.ceil(cbm / 5) * LCL_RATE.pickupPer5Cbm);
+  return { cbm, freight, chinaCosts, customsFee: LCL_RATE.customs, fee: freight + chinaCosts + LCL_RATE.customs };
+}
+
 /** "0.5, 6500" 같은 줄들을 요율 구간으로 읽는다. 읽지 못한 줄 번호를 함께 돌려준다 */
 export function parseRateLines(text: string, method: 'sea' | 'air'): { rates: IntlRate[]; badLines: number[] } {
   const rates: IntlRate[] = [];

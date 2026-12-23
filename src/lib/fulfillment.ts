@@ -103,15 +103,16 @@ export function getProgressLabel(
 
 // ── 국제 배송 방식 ────────────────────────────────────────────────────────────
 
-export type ShippingMethod = 'sea' | 'air';
+export type ShippingMethod = 'sea' | 'air' | 'lcl';
 
 export const SHIPPING_METHODS: Record<ShippingMethod, { label: string; leadTime: string; note: string }> = {
   sea: { label: '해운', leadTime: '출고 후 7~15일', note: '운송비가 저렴해 대부분의 주문에 알맞습니다.' },
   air: { label: '항공', leadTime: '출고 후 2~5일', note: '빠르지만 운송비가 더 높습니다.' },
+  lcl: { label: '대량 화물(LCL)', leadTime: '출고 후 2~3일', note: '가구·대량 주문용. 부피 기준 견적, 국내는 화물 택배(착불).' },
 };
 
 export function isShippingMethod(value: unknown): value is ShippingMethod {
-  return value === 'sea' || value === 'air';
+  return value === 'sea' || value === 'air' || value === 'lcl';
 }
 
 // ── 국제운송비 견적·추가 결제 ─────────────────────────────────────────────────

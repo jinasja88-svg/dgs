@@ -11,6 +11,8 @@ interface SettlementSummary {
   total_service_fee: number;
   cancelled_krw: number;
   delivered_count: number;
+  partner_purchase_krw?: number;
+  partner_intl_krw?: number;
 }
 
 interface SettlementData {
@@ -126,6 +128,27 @@ export default function AdminSettlementPage() {
             {isLoading ? '—' : `${summary.delivered_count}건`}
           </p>
         </div>
+      </div>
+
+      {/* 배송대행사 비용 참고 */}
+      <div className="bg-white rounded-[var(--radius-lg)] p-5 shadow-card mb-6">
+        <h2 className="text-sm font-semibold text-text-primary mb-1">배송대행사 비용 참고</h2>
+        <p className="text-xs text-text-tertiary mb-4 leading-relaxed">
+          이 달에 결제된 주문 기준의 추정치입니다. 실제 청구는 위안화 구매 금액과 배송대행사 견적을 따르고, 환급은 제휴가 확정된 경우에만 해당합니다. 월 정산은 없고 예치금을 충전해 씁니다.
+        </p>
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          {[
+            { label: '구매 대상 상품 금액', value: summary.partner_purchase_krw ?? 0 },
+            { label: '구매 수수료 예상 (5%)', value: Math.round((summary.partner_purchase_krw ?? 0) * 0.05) },
+            { label: '제휴 시 구매 환급 예상 (2%)', value: Math.round((summary.partner_purchase_krw ?? 0) * 0.02) },
+            { label: '제휴 시 배송비 환급 예상 (4%)', value: Math.round((summary.partner_intl_krw ?? 0) * 0.04) },
+          ].map((row) => (
+            <div key={row.label}>
+              <dt className="text-xs text-text-tertiary mb-1">{row.label}</dt>
+              <dd className="font-semibold text-text-primary">{isLoading ? '—' : formatPrice(row.value)}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
       {/* Status breakdown */}

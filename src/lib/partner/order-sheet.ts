@@ -68,7 +68,8 @@ export function buildPartnerOrderSheets(orders: PartnerSheetOrder[]): XlsxSheet[
     const address = (order.shipping_address ?? {}) as Partial<ShippingAddress>;
     const business = (order.business_info ?? {}) as Partial<BusinessInfo>;
     const registration = (business.registration_number || '').trim();
-    const method = isShippingMethod(order.shipping_method) && order.shipping_method === 'air' ? 1 : 2;
+    // 운송방법 코드: 항공 1, 해운 2, LCL 5
+    const method = !isShippingMethod(order.shipping_method) ? 2 : order.shipping_method === 'air' ? 1 : order.shipping_method === 'lcl' ? 5 : 2;
     const fullAddress = [address.address, address.detail_address].filter(Boolean).join(', ');
     const services: number[] = [SERVICE.basicInspection];
     if (order.packing_reinforce) services.push(SERVICE.outerAirCap, SERVICE.fragileSticker);
